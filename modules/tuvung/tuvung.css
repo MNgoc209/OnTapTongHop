@@ -1,0 +1,10 @@
+/* Mọi CSS của Từ vựng đều bắt đầu bằng #view-tuvung để KHÔNG ảnh hưởng sang Ngữ pháp */
+#view-tuvung .tv-badge {
+    display: inline-block;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    background-color: #dcfce7;
+    color: #15803d;
+}

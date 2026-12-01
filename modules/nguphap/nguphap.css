@@ -1,0 +1,10 @@
+/* Mọi CSS của Ngữ pháp đều bắt đầu bằng #view-nguphap để KHÔNG ảnh hưởng sang Từ vựng */
+#view-nguphap .np-badge {
+    display: inline-block;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    background-color: #dbeafe;
+    color: #1d4ed8;
+}
