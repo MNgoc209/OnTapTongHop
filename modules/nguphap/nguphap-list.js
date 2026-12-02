@@ -46,9 +46,6 @@ export const NguPhapListModule = {
     clearTimeout(this.highlightTimer);
   },
 
-  /**
-   * Mở hộp thoại Xem nhanh mẫu ngữ pháp được liên kết (hỗ trợ xem dây chuyền & Quay lại)
-   */
   openQuickView(grammarId, isChained = false) {
     const allList = getGrammarList();
     if (!allList.some((x) => x.id === grammarId)) {
@@ -217,9 +214,6 @@ export const NguPhapListModule = {
     });
   },
 
-  /**
-   * Cuộn tới thẻ ngữ pháp mục tiêu, tự gỡ bộ lọc nếu đang bị ẩn, mở ngăn kéo và phát sáng
-   */
   jumpToCard(targetId) {
     if (!this.container) return;
 
@@ -249,10 +243,6 @@ export const NguPhapListModule = {
     }, 2400);
   },
 
-  /**
-   * Mở cửa sổ Thêm mới hoặc Chỉnh sửa mẫu ngữ pháp
-   * Có đầy đủ bộ chọn chip liên kết Phân biệt & Mẫu tương tự + Switch 1 chiều / 2 chiều
-   */
   openFormModal(editItem = null) {
     const isEdit = Boolean(editItem);
     const allGrammar = getGrammarList();
@@ -643,6 +633,12 @@ export const NguPhapListModule = {
   render() {
     const allItems = getGrammarList();
     const grammarMap = new Map(allItems.map((x) => [x.id, x]));
+
+    // Tự dọn các ID đã bị xóa khỏi danh sách đang chọn
+    for (const id of [...this.selectedIds]) {
+      if (!grammarMap.has(id)) this.selectedIds.delete(id);
+    }
+
     const q = this.searchQuery.trim().toLowerCase();
     const leechCount = allItems.filter((i) => isLeech(i)).length;
 
@@ -700,6 +696,10 @@ export const NguPhapListModule = {
       expandableItems.length > 0 &&
       expandableItems.every((i) => this.expandedIds.has(i.id));
 
+    // Cách A: Chọn tất cả / Bỏ chọn chỉ tác động lên các mẫu đang hiển thị (filtered)
+    const allVisibleSelected =
+      filtered.length > 0 && filtered.every((i) => this.selectedIds.has(i.id));
+
     const renderLinkChips = (ids = [], type) => {
       const linked = ids.map((id) => grammarMap.get(id)).filter(Boolean);
       if (linked.length === 0) return '';
@@ -721,7 +721,7 @@ export const NguPhapListModule = {
 
     const cardsHtml =
       filtered.length === 0
-        ? `<div class="shell-card empty-state">Không tìm thấy mẫu ngữ pháp nào khớp bộ lọc. Hãy thử đổi bộ lọc hoặc bấm <strong>+ Thêm ngữ pháp</strong> nhé!</div>`
+        ? `<div class="shell-card empty-state">Chưa có mẫu ngữ pháp nào${allItems.length > 0 ? ' khớp bộ lọc hiện tại' : ''}. Hãy bấm <strong>➕ Thêm ngữ pháp</strong> hoặc <strong>📥 Nhập file</strong> nhé!</div>`
         : filtered
             .map((item) => {
               const hasDist = Boolean(
@@ -891,6 +891,15 @@ export const NguPhapListModule = {
           </div>
           <div class="list-toolbar-actions">
             ${
+              filtered.length > 0
+                ? `
+              <button type="button" class="shell-secondary-btn" id="np-select-all">
+                ${allVisibleSelected ? `☐ Bỏ chọn (${filtered.length})` : `☑️ Chọn tất cả (${filtered.length})`}
+              </button>
+            `
+                : ''
+            }
+            ${
               this.selectedIds.size > 0
                 ? `
               <button type="button" class="shell-danger-btn" id="np-bulk-delete">
@@ -909,6 +918,7 @@ export const NguPhapListModule = {
                 : ''
             }
             <button type="button" class="shell-secondary-btn" id="np-import-btn">📥 Nhập file</button>
+            <button type="button" class="shell-secondary-btn" id="np-export-btn">📤 Xuất file</button>
             <button type="button" class="shell-action-btn" id="np-add-btn">➕ Thêm ngữ pháp</button>
           </div>
         </div>
@@ -936,8 +946,24 @@ export const NguPhapListModule = {
       });
     });
 
+    const selectAllBtn = this.container.querySelector('#np-select-all');
+    if (selectAllBtn) {
+      selectAllBtn.addEventListener('click', () => {
+        if (allVisibleSelected) {
+          filtered.forEach((i) => this.selectedIds.delete(i.id));
+        } else {
+          filtered.forEach((i) => this.selectedIds.add(i.id));
+        }
+        this.render();
+      });
+    }
+
     this.container.querySelector('#np-import-btn').addEventListener('click', () => {
       GrammarIO.openImportModal(() => this.render());
+    });
+
+    this.container.querySelector('#np-export-btn').addEventListener('click', () => {
+      GrammarIO.openExportModal(this.selectedIds);
     });
 
     this.container.querySelector('#np-add-btn').addEventListener('click', () => {

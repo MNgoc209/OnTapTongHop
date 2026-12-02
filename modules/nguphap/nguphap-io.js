@@ -327,6 +327,12 @@ export const GrammarIO = {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   },
 
+  formatDateStamp() {
+    const d = new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}`;
+  },
+
   csvEscape(val = '') {
     const str = String(val ?? '');
     if (/[",\r\n]/.test(str)) {
@@ -349,9 +355,9 @@ export const GrammarIO = {
     }));
   },
 
-  downloadTemplateCSV() {
+  exportCSV(items, filename) {
     const headers = GRAMMAR_COLUMNS.map((c) => c.header);
-    const rows = this.toSheetRows(this.getSampleRows());
+    const rows = this.toSheetRows(items);
     const lines = [
       headers.join(','),
       ...rows.map((r) => headers.map((h) => this.csvEscape(r[h])).join(','))
@@ -359,27 +365,55 @@ export const GrammarIO = {
     const blob = new Blob(['\uFEFF' + lines.join('\r\n')], {
       type: 'text/csv;charset=utf-8;'
     });
-    this.triggerDownload(blob, 'Mau_Nhap_NguPhap_9Cot.csv');
+    this.triggerDownload(blob, filename);
   },
 
-  downloadTemplateExcel() {
+  exportExcel(items, filename) {
     if (typeof window.XLSX === 'undefined') {
-      showToast('⚠️ Chưa tải được SheetJS, tự chuyển sang tải mẫu CSV UTF-8!');
-      this.downloadTemplateCSV();
+      showToast('⚠️ Chưa tải được SheetJS, tự chuyển sang xuất CSV UTF-8!');
+      this.exportCSV(items, filename.replace(/\.xlsx$/i, '.csv'));
       return;
     }
-    const rows = this.toSheetRows(this.getSampleRows());
+    const rows = this.toSheetRows(items);
     const ws = window.XLSX.utils.json_to_sheet(rows, {
       header: GRAMMAR_COLUMNS.map((c) => c.header)
     });
     ws['!cols'] = [
-      { wch: 22 }, { wch: 22 }, { wch: 32 },
-      { wch: 30 }, { wch: 28 }, { wch: 26 },
-      { wch: 36 }, { wch: 28 }, { wch: 24 }
+      { wch: 22 },
+      { wch: 22 },
+      { wch: 32 },
+      { wch: 30 },
+      { wch: 28 },
+      { wch: 26 },
+      { wch: 36 },
+      { wch: 28 },
+      { wch: 24 }
     ];
     const wb = window.XLSX.utils.book_new();
     window.XLSX.utils.book_append_sheet(wb, ws, 'NguPhap');
-    window.XLSX.writeFile(wb, 'Mau_Nhap_NguPhap_9Cot.xlsx');
+    window.XLSX.writeFile(wb, filename);
+  },
+
+  exportJSON(items, filename) {
+    const payload = {
+      app: 'OnTapTongHop',
+      type: 'nguphap_backup',
+      exportedAt: new Date().toISOString(),
+      count: items.length,
+      items
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], {
+      type: 'application/json;charset=utf-8;'
+    });
+    this.triggerDownload(blob, filename);
+  },
+
+  downloadTemplateCSV() {
+    this.exportCSV(this.getSampleRows(), 'Mau_Nhap_NguPhap_9Cot.csv');
+  },
+
+  downloadTemplateExcel() {
+    this.exportExcel(this.getSampleRows(), 'Mau_Nhap_NguPhap_9Cot.xlsx');
   },
 
   getSampleRows() {
@@ -479,7 +513,7 @@ export const GrammarIO = {
           <input type="file" id="np-io-file-input" accept=".xlsx,.xls,.csv,.json" style="display: none;">
           <div class="io-dropzone-icon">📂</div>
           <div class="io-dropzone-title" id="np-io-dropzone-title">Bấm chọn tệp hoặc kéo thả file Ngữ pháp vào đây</div>
-          <div class="io-dropzone-sub">Hỗ trợ Excel (.xlsx, .xls), CSV UTF-8 (.csv có/không tiêu đề) &amp; JSON · Dòng cuối file (mới nhất) sẽ lên đầu</div>
+          <div class="io-dropzone-sub">Hỗ trợ Excel (.xlsx, .xls), CSV UTF-8 (.csv có/không tiêu đề) &amp; Backup (.json) · Dòng cuối file (mới nhất) sẽ lên đầu</div>
         </div>
 
         <div class="form-field">
@@ -685,8 +719,6 @@ export const GrammarIO = {
           const usedIds = new Set(list.map((item) => item.id));
           const now = Date.now();
 
-          // Excel / CSV: đảo ngược dòng cuối file lên đầu (d, c, b, a)
-          // JSON: giữ nguyên thứ tự file
           const rowsToProcess = parsedState.isJsonBackup
             ? parsedState.validRows
             : [...parsedState.validRows].reverse();
@@ -840,6 +872,99 @@ export const GrammarIO = {
           );
 
           if (typeof onSuccess === 'function') onSuccess();
+        });
+      }
+    });
+  },
+
+  /**
+   * Mở hộp thoại Xuất file Ngữ pháp (.xlsx / .csv UTF-8 / .json Backup)
+   */
+  openExportModal(selectedIds = new Set()) {
+    const allItems = getGrammarList();
+    const selectedCount = allItems.filter((i) => selectedIds.has(i.id)).length;
+
+    if (allItems.length === 0) {
+      showToast('⚠️ Kho ngữ pháp đang trống, chưa có dữ liệu để xuất!');
+      return;
+    }
+
+    openIOModal({
+      title: '📤 Xuất dữ liệu Ngữ pháp',
+      bodyHtml: `
+        ${
+          selectedCount > 0
+            ? `
+          <div class="quiz-option-row" style="margin: 0;">
+            <label class="quiz-checkbox-label">
+              <input type="checkbox" id="np-io-export-only-selected" checked>
+              <span>Chỉ xuất <strong>${selectedCount} mẫu đang tick chọn</strong> (bỏ tick để xuất toàn bộ ${allItems.length} mẫu)</span>
+            </label>
+          </div>
+        `
+            : `
+          <div style="font-size: 0.86rem; color: var(--shell-text-muted);">
+            Sẵn sàng xuất toàn bộ <strong>${allItems.length} mẫu ngữ pháp</strong>. Hãy chọn định dạng bạn cần:
+          </div>
+        `
+        }
+
+        <div class="io-export-grid">
+          <button type="button" class="io-export-card" id="np-io-exp-xlsx">
+            <div>
+              <div class="io-export-card-title">📊 Xuất Excel chuẩn 9 cột (.xlsx)</div>
+              <div class="io-export-card-desc">Đúng thứ tự: MauNguPhap, Nhom, YNghia, CachDung, CachChia, ChuThich, ViDu, PhanBiet, MauTuongTu — mở chỉnh sửa ngay trên Excel / Google Sheets.</div>
+            </div>
+            <span class="io-export-badge">.XLSX</span>
+          </button>
+
+          <button type="button" class="io-export-card" id="np-io-exp-csv">
+            <div>
+              <div class="io-export-card-title">📄 Xuất bảng tính CSV (.csv UTF-8)</div>
+              <div class="io-export-card-desc">Đúng 9 cột chuẩn kèm UTF-8 BOM giúp mở trên Excel không bị lỗi font tiếng Nhật &amp; tiếng Việt.</div>
+            </div>
+            <span class="io-export-badge">.CSV</span>
+          </button>
+
+          <button type="button" class="io-export-card" id="np-io-exp-json">
+            <div>
+              <div class="io-export-card-title">💾 Sao lưu toàn bộ dữ liệu (.json)</div>
+              <div class="io-export-card-desc">Giữ nguyên 100% cấp độ Lv, lịch hẹn SRS, số lần sai và toàn bộ chip liên kết 🔗 Phân biệt / Mẫu tương tự.</div>
+            </div>
+            <span class="io-export-badge">.JSON</span>
+          </button>
+        </div>
+      `,
+      afterRender: (bodyEl) => {
+        const getTargetItems = () => {
+          const chk = bodyEl.querySelector('#np-io-export-only-selected');
+          if (chk && chk.checked) {
+            return allItems.filter((i) => selectedIds.has(i.id));
+          }
+          return allItems;
+        };
+
+        const stamp = this.formatDateStamp();
+
+        bodyEl.querySelector('#np-io-exp-xlsx').addEventListener('click', () => {
+          const items = getTargetItems();
+          this.exportExcel(items, `NguPhap_${stamp}.xlsx`);
+          closeIOModal();
+          showToast(`📊 Đã xuất ${items.length} mẫu ngữ pháp ra file Excel (.xlsx)!`);
+        });
+
+        bodyEl.querySelector('#np-io-exp-csv').addEventListener('click', () => {
+          const items = getTargetItems();
+          this.exportCSV(items, `NguPhap_${stamp}.csv`);
+          closeIOModal();
+          showToast(`📄 Đã xuất ${items.length} mẫu ngữ pháp ra file CSV (.csv)!`);
+        });
+
+        bodyEl.querySelector('#np-io-exp-json').addEventListener('click', () => {
+          const items = getTargetItems();
+          this.exportJSON(items, `NguPhap_Backup_${stamp}.json`);
+          closeIOModal();
+          showToast(`💾 Đã sao lưu ${items.length} mẫu ngữ pháp ra file JSON!`);
         });
       }
     });

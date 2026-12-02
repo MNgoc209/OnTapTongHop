@@ -545,6 +545,12 @@ export const TuVungListModule = {
   render() {
     const allItems = getVocabList();
     const vocabMap = new Map(allItems.map((x) => [x.id, x]));
+
+    // Tự dọn các ID đã bị xóa khỏi danh sách đang chọn
+    for (const id of [...this.selectedIds]) {
+      if (!vocabMap.has(id)) this.selectedIds.delete(id);
+    }
+
     const q = this.searchQuery.trim().toLowerCase();
     const leechCount = allItems.filter((i) => isLeech(i)).length;
 
@@ -598,6 +604,10 @@ export const TuVungListModule = {
       expandableItems.length > 0 &&
       expandableItems.every((i) => this.expandedIds.has(i.id));
 
+    // Cách A: Chọn tất cả / Bỏ chọn chỉ tác động lên các từ đang hiển thị (filtered)
+    const allVisibleSelected =
+      filtered.length > 0 && filtered.every((i) => this.selectedIds.has(i.id));
+
     const renderLinkChips = (ids = [], type) => {
       const linked = ids.map((id) => vocabMap.get(id)).filter(Boolean);
       if (linked.length === 0) return '';
@@ -619,7 +629,7 @@ export const TuVungListModule = {
 
     const cardsHtml =
       filtered.length === 0
-        ? `<div class="shell-card empty-state">Không tìm thấy từ vựng nào khớp bộ lọc. Hãy thử đổi bộ lọc hoặc bấm <strong>+ Thêm từ vựng</strong> nhé!</div>`
+        ? `<div class="shell-card empty-state">Chưa có từ vựng nào${allItems.length > 0 ? ' khớp bộ lọc hiện tại' : ''}. Hãy bấm <strong>➕ Thêm từ vựng</strong> hoặc <strong>📥 Nhập file</strong> nhé!</div>`
         : filtered
             .map((item) => {
               const hasSyn = Boolean(
@@ -772,6 +782,15 @@ export const TuVungListModule = {
           </div>
           <div class="list-toolbar-actions">
             ${
+              filtered.length > 0
+                ? `
+              <button type="button" class="shell-secondary-btn" id="tv-select-all">
+                ${allVisibleSelected ? `☐ Bỏ chọn (${filtered.length})` : `☑️ Chọn tất cả (${filtered.length})`}
+              </button>
+            `
+                : ''
+            }
+            ${
               selectedKanjiCount > 0
                 ? `
               <button type="button" class="shell-secondary-btn" id="tv-practice-selected">
@@ -809,6 +828,7 @@ export const TuVungListModule = {
       </div>
     `;
 
+    // --- Gắn sự kiện tương tác ---
     const searchInput = this.container.querySelector('#tv-search-input');
     searchInput.addEventListener('input', (e) => {
       this.searchQuery = e.target.value;
@@ -825,6 +845,18 @@ export const TuVungListModule = {
         this.render();
       });
     });
+
+    const selectAllBtn = this.container.querySelector('#tv-select-all');
+    if (selectAllBtn) {
+      selectAllBtn.addEventListener('click', () => {
+        if (allVisibleSelected) {
+          filtered.forEach((i) => this.selectedIds.delete(i.id));
+        } else {
+          filtered.forEach((i) => this.selectedIds.add(i.id));
+        }
+        this.render();
+      });
+    }
 
     this.container.querySelector('#tv-import-btn').addEventListener('click', () => {
       VocabIO.openImportModal(() => this.render());
