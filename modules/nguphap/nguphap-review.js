@@ -230,9 +230,9 @@ export const NguPhapReviewModule = {
     this.render();
   },
 
-    /**
-   * Cập nhật SRS cho Ngữ pháp (đúng tăng 1 cấp tối đa Lv 8; sai >= 2 lần hoặc bỏ qua -> về Lv 1)
-   */
+  /**
+* Cập nhật SRS cho Ngữ pháp (đúng tăng 1 cấp tối đa Lv 8; sai >= 2 lần hoặc bỏ qua -> về Lv 0, hẹn sau 5 phút)
+*/
   recordResult(itemId, isCorrect, updateSRS) {
     const list = getGrammarList();
     const idx = list.findIndex((x) => x.id === itemId);
@@ -266,8 +266,8 @@ export const NguPhapReviewModule = {
       };
     }
 
-    // Đúng -> tăng 1 cấp (tối đa Lv 8); Sai hoặc Bỏ qua (gợi ý) -> đưa thẳng về Lv 1
-    const nextLv = isCorrect ? Math.min(8, currentLv + 1) : 1;
+    // Đúng -> tăng 1 cấp (tối đa Lv 8); Sai hoặc Bỏ qua (gợi ý) -> đưa thẳng về Lv 0 (5 phút)
+    const nextLv = isCorrect ? Math.min(8, currentLv + 1) : 0;
 
     target.level = nextLv;
     target.nextReviewAt = calcNextReviewAt(nextLv);
@@ -285,7 +285,7 @@ export const NguPhapReviewModule = {
 
     if (isNowLeech) {
       return {
-        note: `⚠️ Sai lần thứ ${target.wrongCount} · Đưa về Lv 1 để củng cố (${nextText})`,
+        note: `⚠️ Sai lần thứ ${target.wrongCount} · Đưa về Lv 0 để củng cố (${nextText})`,
         triggeredLeech: true,
         newLevel: nextLv
       };
@@ -524,15 +524,15 @@ export const NguPhapReviewModule = {
         : `
           <div class="link-chip-row">
             ${arr
-              .map(
-                (t) => `
+          .map(
+            (t) => `
               <span class="vocab-link-chip ${type}" style="cursor: default;">
                 <span>🔗 ${escapeHTML(t.pattern)}</span>
                 ${t.group ? `<span class="chip-sub">(${escapeHTML(t.group)})</span>` : ''}
               </span>
             `
-              )
-              .join('')}
+          )
+          .join('')}
           </div>
         `;
 
@@ -542,10 +542,10 @@ export const NguPhapReviewModule = {
           <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-bottom: 6px; border-bottom: 1px dashed var(--shell-border);">
             <span style="font-size: 0.77rem; font-weight: 700; color: var(--shell-text-muted);">📚 Xem lý thuyết mẫu đã nối:</span>
             ${round.matchedOrder
-              .map((id, idx) => {
-                const it = round.items.find((x) => x.id === id);
-                if (!it) return '';
-                return `
+          .map((id, idx) => {
+            const it = round.items.find((x) => x.id === id);
+            if (!it) return '';
+            return `
                   <button
                     type="button"
                     class="match-pill-btn ${id === round.activeTheoryId ? 'active' : ''}"
@@ -555,8 +555,8 @@ export const NguPhapReviewModule = {
                     #${idx + 1} ${escapeHTML(it.pattern)}
                   </button>
                 `;
-              })
-              .join('')}
+          })
+          .join('')}
           </div>
         `
         : '';
@@ -582,73 +582,67 @@ export const NguPhapReviewModule = {
             <div class="multiline-text" style="font-weight: 600;">${escapeHTML(item.meaning)}</div>
           </div>
 
-          ${
-            item.formation
-              ? `
+          ${item.formation
+        ? `
             <div class="detail-box" style="background: var(--shell-surface-soft);">
               <div class="detail-title">🧩 Cách chia / Cấu trúc</div>
               <div class="multiline-text" style="font-weight: 700; color: var(--shell-accent-strong);">${escapeHTML(item.formation)}</div>
             </div>
           `
-              : ''
-          }
+        : ''
+      }
 
-          ${
-            item.notes
-              ? `
+          ${item.notes
+        ? `
             <div class="detail-box note">
               <div class="detail-title">📌 Chú thích thêm</div>
               <div class="multiline-text">${escapeHTML(item.notes)}</div>
             </div>
           `
-              : ''
-          }
+        : ''
+      }
 
-          ${
-            item.usage
-              ? `
+          ${item.usage
+        ? `
             <div class="detail-box extra">
               <div class="detail-title">💡 Cách dùng / Lưu ý</div>
               <div class="multiline-text">${escapeHTML(item.usage)}</div>
             </div>
           `
-              : ''
-          }
+        : ''
+      }
 
-          ${
-            item.examples
-              ? `
+          ${item.examples
+        ? `
             <div class="detail-box syn">
               <div class="detail-title">📖 Câu ví dụ</div>
               <div class="multiline-text">${escapeHTML(item.examples)}</div>
             </div>
           `
-              : ''
-          }
+        : ''
+      }
 
-          ${
-            distLinked.length > 0 || item.distinction
-              ? `
+          ${distLinked.length > 0 || item.distinction
+        ? `
             <div class="detail-box dist">
               <div class="detail-title">⚖️ Phân biệt</div>
               ${renderStaticChips(distLinked, 'dist')}
               ${item.distinction ? `<div class="multiline-text">${escapeHTML(item.distinction)}</div>` : ''}
             </div>
           `
-              : ''
-          }
+        : ''
+      }
 
-          ${
-            simLinked.length > 0 || item.similar
-              ? `
+          ${simLinked.length > 0 || item.similar
+        ? `
             <div class="detail-box sim">
               <div class="detail-title">≈ Mẫu tương tự</div>
               ${renderStaticChips(simLinked, 'sim')}
               ${item.similar ? `<div class="multiline-text">${escapeHTML(item.similar)}</div>` : ''}
             </div>
           `
-              : ''
-          }
+        : ''
+      }
         </div>
       </div>
     `;
@@ -833,17 +827,17 @@ export const NguPhapReviewModule = {
 
             <div class="quiz-summary-list">
               ${s.results
-                .map((r) => {
-                  let statusHtml =
-                    '<span style="color: var(--shell-success); font-weight: 800;">✓ Đúng</span>';
-                  if (r.isCorrect && r.mistakes === 1) {
-                    statusHtml =
-                      '<span style="color: var(--shell-success); font-weight: 800;">✓ Đúng (nhầm 1 lần · bỏ qua)</span>';
-                  } else if (!r.isCorrect) {
-                    statusHtml = `<span style="color: var(--shell-danger); font-weight: 800;">✕ Sai (${r.usedHint ? 'dùng gợi ý' : `nhầm ${r.mistakes} lần`})</span>`;
-                  }
+          .map((r) => {
+            let statusHtml =
+              '<span style="color: var(--shell-success); font-weight: 800;">✓ Đúng</span>';
+            if (r.isCorrect && r.mistakes === 1) {
+              statusHtml =
+                '<span style="color: var(--shell-success); font-weight: 800;">✓ Đúng (nhầm 1 lần · bỏ qua)</span>';
+            } else if (!r.isCorrect) {
+              statusHtml = `<span style="color: var(--shell-danger); font-weight: 800;">✕ Sai (${r.usedHint ? 'dùng gợi ý' : `nhầm ${r.mistakes} lần`})</span>`;
+            }
 
-                  return `
+            return `
                     <div class="quiz-summary-item ${r.isCorrect ? '' : 'wrong'}">
                       <div style="min-width: 0; flex: 1;">
                         <strong>${escapeHTML(r.item.pattern)}</strong>
@@ -857,20 +851,19 @@ export const NguPhapReviewModule = {
                       </div>
                     </div>
                   `;
-                })
-                .join('')}
+          })
+          .join('')}
             </div>
 
             <div style="display: flex; flex-wrap: wrap; gap: 10px; justify-content: center;">
-              ${
-                wrongItems.length > 0
-                  ? `
+              ${wrongItems.length > 0
+          ? `
                 <button type="button" class="shell-action-btn" id="btn-gm-retry-wrong">
                   🔁 Ôn lại ${wrongItems.length} mẫu sai
                 </button>
               `
-                  : ''
-              }
+          : ''
+        }
               <button type="button" class="shell-action-btn" id="btn-gm-play-again">
                 🎲 Chơi ván mới
               </button>
@@ -957,11 +950,10 @@ export const NguPhapReviewModule = {
               🎯 Lượt này: <strong>${round.items.length} mẫu ngữ pháp</strong>
             </span>
             <span style="color: var(--shell-text-muted); font-size: 0.8rem;">
-              ${
-                isSingle
-                  ? `Chọn đúng ${round.hasFormationCol ? 'Ý nghĩa (trái) và Cách chia (phải)' : 'Ý nghĩa'} ở bên dưới`
-                  : `Chọn 1 Tên ngữ pháp ở trên → ghép đúng ${round.hasFormationCol ? 'Ý nghĩa & Cách chia' : 'Ý nghĩa'} ở dưới`
-              }
+              ${isSingle
+        ? `Chọn đúng ${round.hasFormationCol ? 'Ý nghĩa (trái) và Cách chia (phải)' : 'Ý nghĩa'} ở bên dưới`
+        : `Chọn 1 Tên ngữ pháp ở trên → ghép đúng ${round.hasFormationCol ? 'Ý nghĩa & Cách chia' : 'Ý nghĩa'} ở dưới`
+      }
             </span>
           </div>
 
@@ -973,15 +965,15 @@ export const NguPhapReviewModule = {
             </div>
             <div class="gm-prompt-grid">
               ${round.promptCards
-                .map((cardItem) => {
-                  const matchedIdx = round.matchedOrder.indexOf(cardItem.id);
-                  const isMatched = matchedIdx !== -1;
-                  const isSelected = round.selectedPromptId === cardItem.id;
-                  const isShaking = round.shakeKeys.includes(`prompt:${cardItem.id}`);
-                  const lockedPrompt = isSingle;
-                  const corner = renderCornerBadge(cardItem.id, 'prompt');
+        .map((cardItem) => {
+          const matchedIdx = round.matchedOrder.indexOf(cardItem.id);
+          const isMatched = matchedIdx !== -1;
+          const isSelected = round.selectedPromptId === cardItem.id;
+          const isShaking = round.shakeKeys.includes(`prompt:${cardItem.id}`);
+          const lockedPrompt = isSingle;
+          const corner = renderCornerBadge(cardItem.id, 'prompt');
 
-                  return `
+          return `
                     <button
                       type="button"
                       class="match-tile gm-prompt-tile ${corner ? 'has-corner' : ''} ${isSelected && !isMatched ? 'is-selected' : ''} ${lockedPrompt ? 'is-locked-prompt' : ''} ${isMatched ? `is-matched pair-${matchedIdx % 5}` : ''} ${isShaking ? 'is-wrong-shake' : ''}"
@@ -994,8 +986,8 @@ export const NguPhapReviewModule = {
                       ${cardItem.group ? `<span class="match-tile-subtag">${escapeHTML(cardItem.group)}</span>` : ''}
                     </button>
                   `;
-                })
-                .join('')}
+        })
+        .join('')}
             </div>
           </div>
 
@@ -1008,14 +1000,14 @@ export const NguPhapReviewModule = {
                 <span>🇻🇳</span>
               </div>
               ${round.meaningCards
-                .map((cardItem) => {
-                  const matchedIdx = round.matchedOrder.indexOf(cardItem.id);
-                  const isMatched = matchedIdx !== -1;
-                  const isSelected = round.selectedMeaningId === cardItem.id;
-                  const isShaking = round.shakeKeys.includes(`meaning:${cardItem.id}`);
-                  const corner = renderCornerBadge(cardItem.id, 'meaning');
+        .map((cardItem) => {
+          const matchedIdx = round.matchedOrder.indexOf(cardItem.id);
+          const isMatched = matchedIdx !== -1;
+          const isSelected = round.selectedMeaningId === cardItem.id;
+          const isShaking = round.shakeKeys.includes(`meaning:${cardItem.id}`);
+          const corner = renderCornerBadge(cardItem.id, 'meaning');
 
-                  return `
+          return `
                     <button
                       type="button"
                       class="match-tile is-grammar-answer ${corner ? 'has-corner' : ''} ${isSelected && !isMatched ? 'is-selected' : ''} ${isMatched ? `is-matched pair-${matchedIdx % 5}` : ''} ${isShaking ? 'is-wrong-shake' : ''}"
@@ -1027,31 +1019,30 @@ export const NguPhapReviewModule = {
                       <span class="gm-answer-text">${escapeHTML(cardItem.meaning)}</span>
                     </button>
                   `;
-                })
-                .join('')}
+        })
+        .join('')}
             </div>
 
             <!-- Cột 2: Cách chia (tự ẩn nếu lượt này toàn mẫu chưa nhập Cách chia) -->
-            ${
-              round.hasFormationCol
-                ? `
+            ${round.hasFormationCol
+        ? `
               <div class="match-col">
                 <div class="match-col-head col-end">
                   <span>2️⃣ Cách chia / Cấu trúc</span>
                   <span>🧩</span>
                 </div>
                 ${round.formationCards
-                  .map((cardItem) => {
-                    const matchedIdx = round.matchedOrder.indexOf(cardItem.id);
-                    const isMatched = matchedIdx !== -1;
-                    const isSelected = round.selectedFormationId === cardItem.id;
-                    const isShaking = round.shakeKeys.includes(
-                      `formation:${cardItem.id}`
-                    );
-                    const corner = renderCornerBadge(cardItem.id, 'formation');
-                    const formationText = (cardItem.formation || '').trim();
+          .map((cardItem) => {
+            const matchedIdx = round.matchedOrder.indexOf(cardItem.id);
+            const isMatched = matchedIdx !== -1;
+            const isSelected = round.selectedFormationId === cardItem.id;
+            const isShaking = round.shakeKeys.includes(
+              `formation:${cardItem.id}`
+            );
+            const corner = renderCornerBadge(cardItem.id, 'formation');
+            const formationText = (cardItem.formation || '').trim();
 
-                    return `
+            return `
                       <button
                         type="button"
                         class="match-tile is-grammar-answer ${corner ? 'has-corner' : ''} ${isSelected && !isMatched ? 'is-selected' : ''} ${isMatched ? `is-matched pair-${matchedIdx % 5}` : ''} ${isShaking ? 'is-wrong-shake' : ''}"
@@ -1063,18 +1054,17 @@ export const NguPhapReviewModule = {
                         <span class="gm-answer-text is-formation">${escapeHTML(formationText || '(Chưa nhập cách chia)')}</span>
                       </button>
                     `;
-                  })
-                  .join('')}
+          })
+          .join('')}
               </div>
             `
-                : ''
-            }
+        : ''
+      }
           </div>
 
           <!-- THANH PHẢN HỒI + BẢNG LÝ THUYẾT ĐẦY ĐỦ (HIỆN CẢ ĐÚNG & SAI) -->
-          ${
-            round.feedback
-              ? `
+          ${round.feedback
+        ? `
             <div class="match-feedback-bar ${round.feedback.type}">
               <div style="font-weight: 800; font-size: 0.96rem; margin-bottom: 3px;">
                 ${escapeHTML(round.feedback.title)}
@@ -1082,26 +1072,24 @@ export const NguPhapReviewModule = {
               <div class="multiline-text" style="font-size: 0.85rem; color: var(--shell-text-muted); line-height: 1.48;">
                 ${escapeHTML(round.feedback.detail)}
               </div>
-              ${
-                round.feedback.triggeredLeech
-                  ? `
+              ${round.feedback.triggeredLeech
+          ? `
                 <div class="leech-alert-box">
                   <strong>⚠️ Mẫu ngữ pháp này đã rơi vào nhóm Hay sai (≥ ${LEECH_THRESHOLD} lần)!</strong>
                   Hãy đọc kỹ phần <em>Chú thích, Cách dùng &amp; Phân biệt</em> ngay bên dưới để củng cố lại nhé.
                 </div>
               `
-                  : ''
-              }
+          : ''
+        }
               ${this.renderTheoryPanel(round)}
             </div>
           `
-              : ''
-          }
+        : ''
+      }
 
           <div class="match-footer-actions">
-            ${
-              !roundDone
-                ? `
+            ${!roundDone
+        ? `
               <button type="button" class="shell-secondary-btn" id="btn-gm-hint">
                 💡 ${isSingle ? 'Xem đáp án & Lý thuyết (tính sai)' : 'Gợi ý 1 mẫu (tính sai)'}
               </button>
@@ -1109,7 +1097,7 @@ export const NguPhapReviewModule = {
                 Đã nối: <strong>${round.matchedOrder.length} / ${round.items.length}</strong> mẫu trong lượt này
               </span>
             `
-                : `
+        : `
               <span style="font-size: 0.86rem; font-weight: 700; color: var(--shell-success);">
                 ✨ Đã hoàn thành lượt ${s.roundIndex + 1}! (Nhấn Enter để đi tiếp)
               </span>
@@ -1117,7 +1105,7 @@ export const NguPhapReviewModule = {
                 ${s.roundIndex + 1 >= s.rounds.length ? 'Xem tổng kết →' : 'Lượt tiếp theo ↵'}
               </button>
             `
-            }
+      }
           </div>
         </div>
       </div>

@@ -1,19 +1,18 @@
-export const HOUR_MS = 60 * 60 * 1000;
+export const MINUTE_MS = 60 * 1000;
+export const HOUR_MS = 60 * MINUTE_MS;
 export const DAY_MS = 24 * HOUR_MS;
 
-// Ngưỡng cảnh báo "Từ hay sai" (đã chốt = 5 lần; có thể chỉnh lại bất kỳ lúc nào)
+// Ngưỡng cảnh báo "Hay sai" (5 lần)
 export const LEECH_THRESHOLD = 5;
 
 /**
- * Lịch lặp lại ngắt quãng (đã rút ngắn Lv 1, 2, 3 — giãn tối đa 15 ngày ở Lv 8):
- * Lv 0 -> 0h | Lv 1 -> 1h | Lv 2 -> 4h | Lv 3 -> 12h | Lv 4 -> 2 ngày
- * Lv 5 -> 4 ngày | Lv 6 -> 7 ngày | Lv 7 -> 11 ngày | Lv 8 -> 15 ngày
- * Lv 9 ★ -> Không cần ôn lại (chỉnh thủ công)
- *
- * (Nếu muốn rút ngắn hơn nữa, bạn có thể sửa hours thành 0.5 cho 30 phút)
+ * Lịch lặp lại ngắt quãng SRS:
+ * Lv 0 -> 5 phút | Lv 1 -> 1 giờ | Lv 2 -> 4 giờ | Lv 3 -> 12 giờ
+ * Lv 4 -> 2 ngày | Lv 5 -> 4 ngày | Lv 6 -> 7 ngày | Lv 7 -> 11 ngày | Lv 8 -> 15 ngày
+ * Lv 9 ★ -> Đã thuộc (chỉnh thủ công, không cần ôn lại)
  */
 export const LEVEL_CONFIG = [
-  { lv: 0, label: 'Lv 0 — Mới (Ôn ngay)', hours: 0, barVar: '--lv0-bd' },
+  { lv: 0, label: 'Lv 0 — Mới (Sau 5 phút)', hours: 5 / 60, barVar: '--lv0-bd' },
   { lv: 1, label: 'Lv 1 — Sau 1 giờ', hours: 1, barVar: '--lv1-bd' },
   { lv: 2, label: 'Lv 2 — Sau 4 giờ', hours: 4, barVar: '--lv2-bd' },
   { lv: 3, label: 'Lv 3 — Sau 12 giờ', hours: 12, barVar: '--lv3-bd' },
@@ -41,7 +40,7 @@ export function calcNextReviewAt(level) {
   const safeLv = clampLevel(level);
   const cfg = LEVEL_CONFIG[safeLv];
   if (!cfg || cfg.hours === null) return null;
-  return Date.now() + cfg.hours * HOUR_MS;
+  return Date.now() + Math.round(cfg.hours * HOUR_MS);
 }
 
 /**
@@ -109,7 +108,7 @@ export function getReviewTimeStatus(item) {
     return { text: '🔥 Đến giờ ôn ngay', cls: 'timer-due', isDue: true };
   }
 
-  const mins = Math.ceil(diff / (60 * 1000));
+  const mins = Math.ceil(diff / MINUTE_MS);
   const hours = Math.max(1, Math.round(diff / HOUR_MS));
   const days = Math.max(1, Math.round(diff / DAY_MS));
 

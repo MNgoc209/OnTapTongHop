@@ -805,7 +805,7 @@ export const GrammarIO = {
               similar: (r.similar || '').trim(),
               similarIds: [],
               level: 0,
-              nextReviewAt: now,
+              nextReviewAt: calcNextReviewAt(0),
               correctCount: 0,
               wrongCount: 0
             };

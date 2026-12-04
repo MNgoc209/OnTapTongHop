@@ -246,9 +246,9 @@ export const TuVungReviewModule = {
     this.render();
   },
 
-    /**
-   * Cập nhật SRS (đúng tăng 1 cấp tối đa Lv 8; sai >= 2 lần hoặc bỏ qua -> về Lv 1)
-   */
+  /**
+* Cập nhật SRS (đúng tăng 1 cấp tối đa Lv 8; sai >= 2 lần hoặc bỏ qua -> về Lv 0, hẹn sau 5 phút)
+*/
   recordResult(itemId, isCorrect, updateSRS) {
     const list = getVocabList();
     const idx = list.findIndex((x) => x.id === itemId);
@@ -282,8 +282,8 @@ export const TuVungReviewModule = {
       };
     }
 
-    // Đúng -> tăng 1 cấp (tối đa Lv 8); Sai hoặc Bỏ qua (gợi ý) -> đưa thẳng về Lv 1
-    const nextLv = isCorrect ? Math.min(8, currentLv + 1) : 1;
+    // Đúng -> tăng 1 cấp (tối đa Lv 8); Sai hoặc Bỏ qua (gợi ý) -> đưa thẳng về Lv 0 (5 phút)
+    const nextLv = isCorrect ? Math.min(8, currentLv + 1) : 0;
 
     target.level = nextLv;
     target.nextReviewAt = calcNextReviewAt(nextLv);
@@ -301,7 +301,7 @@ export const TuVungReviewModule = {
 
     if (isNowLeech) {
       return {
-        note: `⚠️ Sai lần thứ ${target.wrongCount} · Đưa về Lv 1 để củng cố (${nextText})`,
+        note: `⚠️ Sai lần thứ ${target.wrongCount} · Đưa về Lv 0 để củng cố (${nextText})`,
         triggeredLeech: true,
         newLevel: nextLv
       };
@@ -321,6 +321,7 @@ export const TuVungReviewModule = {
       newLevel: nextLv
     };
   },
+
 
 
   handleTileClick(colIndex, itemId) {
@@ -557,9 +558,8 @@ export const TuVungReviewModule = {
                 </button>
               </div>
 
-              ${
-                this.config.mode === 'multi'
-                  ? `
+              ${this.config.mode === 'multi'
+          ? `
                 <div style="margin-top: 6px; padding-top: 8px; border-top: 1px dashed var(--shell-border);">
                   <div class="form-hint" style="margin-bottom: 6px;">Số từ xuất hiện mỗi lượt Multi:</div>
                   <div class="match-pill-group">
@@ -571,8 +571,8 @@ export const TuVungReviewModule = {
                   </div>
                 </div>
               `
-                  : ''
-              }
+          : ''
+        }
             </div>
 
             <div class="match-config-row">
@@ -714,17 +714,17 @@ export const TuVungReviewModule = {
 
             <div class="quiz-summary-list">
               ${s.results
-                .map((r) => {
-                  let statusHtml =
-                    '<span style="color: var(--shell-success); font-weight: 800;">✓ Đúng</span>';
-                  if (r.isCorrect && r.mistakes === 1) {
-                    statusHtml =
-                      '<span style="color: var(--shell-success); font-weight: 800;">✓ Đúng (nhầm 1 lần · bỏ qua)</span>';
-                  } else if (!r.isCorrect) {
-                    statusHtml = `<span style="color: var(--shell-danger); font-weight: 800;">✕ Sai (${r.usedHint ? 'dùng gợi ý' : `nhầm ${r.mistakes} lần`})</span>`;
-                  }
+          .map((r) => {
+            let statusHtml =
+              '<span style="color: var(--shell-success); font-weight: 800;">✓ Đúng</span>';
+            if (r.isCorrect && r.mistakes === 1) {
+              statusHtml =
+                '<span style="color: var(--shell-success); font-weight: 800;">✓ Đúng (nhầm 1 lần · bỏ qua)</span>';
+            } else if (!r.isCorrect) {
+              statusHtml = `<span style="color: var(--shell-danger); font-weight: 800;">✕ Sai (${r.usedHint ? 'dùng gợi ý' : `nhầm ${r.mistakes} lần`})</span>`;
+            }
 
-                  return `
+            return `
                     <div class="quiz-summary-item ${r.isCorrect ? '' : 'wrong'}">
                       <div style="min-width: 0; flex: 1;">
                         <strong>${escapeHTML(r.item.kanji || r.item.reading)}</strong>
@@ -737,20 +737,19 @@ export const TuVungReviewModule = {
                       </div>
                     </div>
                   `;
-                })
-                .join('')}
+          })
+          .join('')}
             </div>
 
             <div style="display: flex; flex-wrap: wrap; gap: 10px; justify-content: center;">
-              ${
-                wrongItems.length > 0
-                  ? `
+              ${wrongItems.length > 0
+          ? `
                 <button type="button" class="shell-action-btn" id="btn-match-retry-wrong">
                   🔁 Ôn lại ${wrongItems.length} từ sai
                 </button>
               `
-                  : ''
-              }
+          : ''
+        }
               <button type="button" class="shell-action-btn" id="btn-match-play-again">
                 🎲 Chơi ván mới
               </button>
@@ -822,63 +821,62 @@ export const TuVungReviewModule = {
               🎯 Lượt này: <strong>${round.items.length} từ</strong> · Đề là <strong>${promptMeta.icon} ${promptMeta.label}</strong>
             </span>
             <span style="color: var(--shell-text-muted); font-size: 0.8rem;">
-              ${
-                isSingle
-                  ? `Chọn 1 thẻ ở ${round.columns.length === 3 ? 'Cột 2 và Cột 3' : 'Cột 2'} để ghép đúng`
-                  : `Chọn 1 thẻ ở mỗi cột (${round.columns.length} cột) để nối thành bộ đúng`
-              }
+              ${isSingle
+        ? `Chọn 1 thẻ ở ${round.columns.length === 3 ? 'Cột 2 và Cột 3' : 'Cột 2'} để ghép đúng`
+        : `Chọn 1 thẻ ở mỗi cột (${round.columns.length} cột) để nối thành bộ đúng`
+      }
             </span>
           </div>
 
           <div class="match-board-grid ${round.columns.length === 2 ? 'cols-2' : ''}">
             ${round.columns
-              .map((face, colIdx) => {
-                const meta = MATCH_FACE_META[face];
-                const cards = round.colCards[colIdx];
-                const stepTitle =
-                  colIdx === 0
-                    ? `🎯 Đề: ${meta.label}`
-                    : `${colIdx + 1}️⃣ ${meta.label}`;
-                const isMeaningCol = face === 'meaning';
+        .map((face, colIdx) => {
+          const meta = MATCH_FACE_META[face];
+          const cards = round.colCards[colIdx];
+          const stepTitle =
+            colIdx === 0
+              ? `🎯 Đề: ${meta.label}`
+              : `${colIdx + 1}️⃣ ${meta.label}`;
+          const isMeaningCol = face === 'meaning';
 
-                return `
+          return `
                   <div class="match-col">
                     <div class="match-col-head ${colClasses[colIdx] || 'col-end'}">
                       <span>${stepTitle}</span>
                       <span>${meta.icon}</span>
                     </div>
                     ${cards
-                      .map((cardItem) => {
-                        const matchedIdx = round.matchedOrder.indexOf(cardItem.id);
-                        const isMatched = matchedIdx !== -1;
-                        const isSelected = round.selected[colIdx] === cardItem.id;
-                        const isShaking = round.shakeKeys.includes(
-                          `${colIdx}:${cardItem.id}`
-                        );
-                        const lockedPrompt = isSingle && colIdx === 0;
-                        const faceData = this.getFaceText(cardItem, face);
-                        const mistakes =
-                          colIdx === 0
-                            ? round.mistakesById[cardItem.id] || 0
-                            : 0;
+              .map((cardItem) => {
+                const matchedIdx = round.matchedOrder.indexOf(cardItem.id);
+                const isMatched = matchedIdx !== -1;
+                const isSelected = round.selected[colIdx] === cardItem.id;
+                const isShaking = round.shakeKeys.includes(
+                  `${colIdx}:${cardItem.id}`
+                );
+                const lockedPrompt = isSingle && colIdx === 0;
+                const faceData = this.getFaceText(cardItem, face);
+                const mistakes =
+                  colIdx === 0
+                    ? round.mistakesById[cardItem.id] || 0
+                    : 0;
 
-                        let cornerBadge = '';
-                        if (isMatched) {
-                          cornerBadge = `<span class="match-tile-corner ok">✓ #${matchedIdx + 1}</span>`;
-                        } else if (colIdx === 0 && mistakes === 1) {
-                          cornerBadge = `<span class="match-tile-corner warn1" title="Nhầm lần 1 chưa bị trừ điểm">⚠️ 1/2</span>`;
-                        } else if (colIdx === 0 && mistakes >= 2) {
-                          cornerBadge = `<span class="match-tile-corner fail2" title="Đã tính sai">✕ Sai</span>`;
-                        }
+                let cornerBadge = '';
+                if (isMatched) {
+                  cornerBadge = `<span class="match-tile-corner ok">✓ #${matchedIdx + 1}</span>`;
+                } else if (colIdx === 0 && mistakes === 1) {
+                  cornerBadge = `<span class="match-tile-corner warn1" title="Nhầm lần 1 chưa bị trừ điểm">⚠️ 1/2</span>`;
+                } else if (colIdx === 0 && mistakes >= 2) {
+                  cornerBadge = `<span class="match-tile-corner fail2" title="Đã tính sai">✕ Sai</span>`;
+                }
 
-                        const textClass =
-                          face === 'kanji'
-                            ? 'match-tile-kanji'
-                            : face === 'reading'
-                              ? 'match-tile-reading'
-                              : 'match-tile-meaning';
+                const textClass =
+                  face === 'kanji'
+                    ? 'match-tile-kanji'
+                    : face === 'reading'
+                      ? 'match-tile-reading'
+                      : 'match-tile-meaning';
 
-                        return `
+                return `
                           <button
                             type="button"
                             class="match-tile ${isMeaningCol ? 'is-meaning-tile' : ''} ${cornerBadge ? 'has-corner' : ''} ${isSelected && !isMatched ? 'is-selected' : ''} ${lockedPrompt ? 'is-locked-prompt' : ''} ${isMatched ? `is-matched pair-${matchedIdx % 5}` : ''} ${isShaking ? 'is-wrong-shake' : ''}"
@@ -891,17 +889,16 @@ export const TuVungReviewModule = {
                             ${faceData.sub ? `<span class="match-tile-subtag">${escapeHTML(faceData.sub)}</span>` : ''}
                           </button>
                         `;
-                      })
-                      .join('')}
-                  </div>
-                `;
               })
               .join('')}
+                  </div>
+                `;
+        })
+        .join('')}
           </div>
 
-          ${
-            round.feedback
-              ? `
+          ${round.feedback
+        ? `
             <div class="match-feedback-bar ${round.feedback.type}">
               <div style="font-weight: 800; font-size: 0.96rem; margin-bottom: 3px;">
                 ${escapeHTML(round.feedback.title)}
@@ -909,25 +906,23 @@ export const TuVungReviewModule = {
               <div class="multiline-text" style="font-size: 0.85rem; color: var(--shell-text-muted); line-height: 1.48;">
                 ${escapeHTML(round.feedback.detail)}
               </div>
-              ${
-                round.feedback.triggeredLeech && round.feedback.item
-                  ? `
+              ${round.feedback.triggeredLeech && round.feedback.item
+          ? `
                 <div class="leech-alert-box">
                   <strong>⚠️ Từ này đã rơi vào nhóm Hay sai (≥ ${LEECH_THRESHOLD} lần)!</strong>
                   ${round.feedback.item.extra ? `<div class="multiline-text" style="margin-top: 4px;">💡 ${escapeHTML(round.feedback.item.extra)}</div>` : ''}
                 </div>
               `
-                  : ''
-              }
+          : ''
+        }
             </div>
           `
-              : ''
-          }
+        : ''
+      }
 
           <div class="match-footer-actions">
-            ${
-              !roundDone
-                ? `
+            ${!roundDone
+        ? `
               <button type="button" class="shell-secondary-btn" id="btn-match-hint">
                 💡 ${isSingle ? 'Xem đáp án & Bỏ qua' : 'Gợi ý 1 từ (tính sai)'}
               </button>
@@ -935,7 +930,7 @@ export const TuVungReviewModule = {
                 Đã nối: <strong>${round.matchedOrder.length} / ${round.items.length}</strong> từ trong lượt này
               </span>
             `
-                : `
+        : `
               <span style="font-size: 0.86rem; font-weight: 700; color: var(--shell-success);">
                 ✨ Đã hoàn thành lượt ${s.roundIndex + 1}! (Nhấn Enter để đi tiếp)
               </span>
@@ -943,7 +938,7 @@ export const TuVungReviewModule = {
                 ${s.roundIndex + 1 >= s.rounds.length ? 'Xem tổng kết →' : 'Lượt tiếp theo ↵'}
               </button>
             `
-            }
+      }
           </div>
         </div>
       </div>

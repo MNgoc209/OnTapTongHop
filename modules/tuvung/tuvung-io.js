@@ -756,7 +756,7 @@ export const VocabIO = {
               antonyms: (r.antonyms || '').trim(),
               antonymIds: [],
               level: 0,
-              nextReviewAt: now,
+              nextReviewAt: calcNextReviewAt(0),
               correctCount: 0,
               wrongCount: 0
             };

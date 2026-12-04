@@ -1,171 +1,172 @@
 import {
-    LEECH_THRESHOLD,
-    LEVEL_CONFIG,
-    clampLevel,
-    calcNextReviewAt,
-    isLeech,
-    renderLevelBadge,
-    renderWrongBadge,
-    getReviewTimeStatus,
-    escapeHTML,
-    isReadingMatch,
-    shuffleArray
+  LEECH_THRESHOLD,
+  LEVEL_CONFIG,
+  clampLevel,
+  calcNextReviewAt,
+  isLeech,
+  renderLevelBadge,
+  renderWrongBadge,
+  getReviewTimeStatus,
+  escapeHTML,
+  isReadingMatch,
+  shuffleArray
 } from '../../js/srs.js';
 import { showToast } from '../../js/ui.js';
 import { getVocabList, saveVocabList, getKanjiPracticeEligible } from './tuvung-data.js';
 
 export const TuVungReadingModule = {
-    title: 'Từ vựng / Luyện đọc Kanji',
-    session: null,
-    alwaysShowHint: false,
-    updateSRSInFreeMode: true,
+  title: 'Từ vựng / Luyện đọc Kanji',
+  session: null,
+  alwaysShowHint: false,
+  updateSRSInFreeMode: true,
 
-    mount(container, navigateTo) {
-        this.container = container;
-        this.navigateTo = navigateTo;
-        this.render();
-    },
+  mount(container, navigateTo) {
+    this.container = container;
+    this.navigateTo = navigateTo;
+    this.render();
+  },
 
-    /**
-     * Khởi tạo một phiên luyện đọc mới với mảng từ vựng truyền vào
-     */
-    startSession(items, options = {}) {
-        if (!items || items.length === 0) {
-            showToast('Không có từ vựng có Kanji nào phù hợp để bắt đầu!');
-            return;
-        }
-        this.session = {
-            queue: shuffleArray(items),
-            index: 0,
-            correctCount: 0,
-            wrongCount: 0,
-            results: [],
-            answered: false,
-            lastAnswerCorrect: false,
-            lastUserInput: '',
-            lastSrsNote: '',
-            triggeredLeech: false,
-            showHint: this.alwaysShowHint,
-            updateSRS: options.updateSRS !== false,
-            modeLabel: options.modeLabel || 'Luyện đọc SRS'
-        };
-    },
+  /**
+   * Khởi tạo một phiên luyện đọc mới với mảng từ vựng truyền vào
+   */
+  startSession(items, options = {}) {
+    if (!items || items.length === 0) {
+      showToast('Không có từ vựng có Kanji nào phù hợp để bắt đầu!');
+      return;
+    }
+    this.session = {
+      queue: shuffleArray(items),
+      index: 0,
+      correctCount: 0,
+      wrongCount: 0,
+      results: [],
+      answered: false,
+      lastAnswerCorrect: false,
+      lastUserInput: '',
+      lastSrsNote: '',
+      triggeredLeech: false,
+      showHint: this.alwaysShowHint,
+      updateSRS: options.updateSRS !== false,
+      modeLabel: options.modeLabel || 'Luyện đọc SRS'
+    };
+  },
 
-        /**
-     * Lưu kết quả đúng/sai và tính lại cấp độ SRS (sai hoặc bỏ qua -> về Lv 1)
-     */
-    recordResult(itemId, isCorrect, updateSRS) {
-        const list = getVocabList();
-        const idx = list.findIndex((x) => x.id === itemId);
-        if (idx === -1) return { note: '', triggeredLeech: false };
+  /**
+* Lưu kết quả đúng/sai và tính lại cấp độ SRS (sai hoặc bỏ qua -> về Lv 0, hẹn sau 5 phút)
+*/
+  recordResult(itemId, isCorrect, updateSRS) {
+    const list = getVocabList();
+    const idx = list.findIndex((x) => x.id === itemId);
+    if (idx === -1) return { note: '', triggeredLeech: false };
 
-        const target = list[idx];
-        const currentLv = clampLevel(target.level);
+    const target = list[idx];
+    const currentLv = clampLevel(target.level);
 
-        if (isCorrect) {
-            target.correctCount = (target.correctCount || 0) + 1;
-        } else {
-            target.wrongCount = (target.wrongCount || 0) + 1;
-        }
+    if (isCorrect) {
+      target.correctCount = (target.correctCount || 0) + 1;
+    } else {
+      target.wrongCount = (target.wrongCount || 0) + 1;
+    }
 
-        const isNowLeech = !isCorrect && target.wrongCount >= LEECH_THRESHOLD;
+    const isNowLeech = !isCorrect && target.wrongCount >= LEECH_THRESHOLD;
 
-        if (!updateSRS) {
-            saveVocabList(list);
-            return {
-                note: isCorrect
-                    ? 'Chế độ tự do (không đổi cấp độ Lv)'
-                    : `Đã ghi nhận sai lần thứ ${target.wrongCount} (chế độ tự do)`,
-                triggeredLeech: isNowLeech
-            };
-        }
+    if (!updateSRS) {
+      saveVocabList(list);
+      return {
+        note: isCorrect
+          ? 'Chế độ tự do (không đổi cấp độ Lv)'
+          : `Đã ghi nhận sai lần thứ ${target.wrongCount} (chế độ tự do)`,
+        triggeredLeech: isNowLeech
+      };
+    }
 
-        if (currentLv === 9) {
-            saveVocabList(list);
-            return { note: 'Giữ nguyên Lv 9 ★ (Đã thuộc)', triggeredLeech: false };
-        }
+    if (currentLv === 9) {
+      saveVocabList(list);
+      return { note: 'Giữ nguyên Lv 9 ★ (Đã thuộc)', triggeredLeech: false };
+    }
 
-        // Đúng -> tăng 1 cấp (tối đa Lv 8); Sai hoặc Bỏ qua -> đưa thẳng về Lv 1
-        const nextLv = isCorrect ? Math.min(8, currentLv + 1) : 1;
+    // Đúng -> tăng 1 cấp (tối đa Lv 8); Sai hoặc Bỏ qua -> đưa thẳng về Lv 0 (5 phút)
+    const nextLv = isCorrect ? Math.min(8, currentLv + 1) : 0;
 
-        target.level = nextLv;
-        target.nextReviewAt = calcNextReviewAt(nextLv);
-        saveVocabList(list);
+    target.level = nextLv;
+    target.nextReviewAt = calcNextReviewAt(nextLv);
+    saveVocabList(list);
 
-        const hrs = LEVEL_CONFIG[nextLv].hours;
-        const nextText =
-            hrs <= 0
-                ? 'Ôn ngay'
-                : hrs < 1
-                    ? `${Math.round(hrs * 60)} phút nữa`
-                    : hrs < 24
-                        ? `${hrs} giờ nữa`
-                        : `${Math.round(hrs / 24)} ngày nữa`;
+    const hrs = LEVEL_CONFIG[nextLv].hours;
+    const nextText =
+      hrs <= 0
+        ? 'Ôn ngay'
+        : hrs < 1
+          ? `${Math.round(hrs * 60)} phút nữa`
+          : hrs < 24
+            ? `${hrs} giờ nữa`
+            : `${Math.round(hrs / 24)} ngày nữa`;
 
-        if (isNowLeech) {
-            return {
-                note: `⚠️ Sai lần thứ ${target.wrongCount} · Đưa về Lv 1 để củng cố (${nextText})`,
-                triggeredLeech: true
-            };
-        }
+    if (isNowLeech) {
+      return {
+        note: `⚠️ Sai lần thứ ${target.wrongCount} · Đưa về Lv 0 để củng cố (${nextText})`,
+        triggeredLeech: true
+      };
+    }
 
-        if (isCorrect && currentLv === 8) {
-            return { note: 'Giữ Lv 8 (Tối đa SRS) · Hẹn lại sau 15 ngày', triggeredLeech: false };
-        }
+    if (isCorrect && currentLv === 8) {
+      return { note: 'Giữ Lv 8 (Tối đa SRS) · Hẹn lại sau 15 ngày', triggeredLeech: false };
+    }
 
-        return {
-            note: `Lv ${currentLv} → Lv ${nextLv} · Hẹn lại: ${nextText}`,
-            triggeredLeech: false
-        };
-    },
+    return {
+      note: `Lv ${currentLv} → Lv ${nextLv} · Hẹn lại: ${nextText}`,
+      triggeredLeech: false
+    };
+  },
 
-    checkCurrentAnswer(userInput, skipped = false) {
-        const s = this.session;
-        if (!s || s.answered) return;
 
-        const currentItem = s.queue[s.index];
-        const isCorrect = !skipped && isReadingMatch(userInput, currentItem.reading);
+  checkCurrentAnswer(userInput, skipped = false) {
+    const s = this.session;
+    if (!s || s.answered) return;
 
-        s.answered = true;
-        s.lastAnswerCorrect = isCorrect;
-        s.lastUserInput = skipped ? '(Bỏ qua)' : userInput.trim();
+    const currentItem = s.queue[s.index];
+    const isCorrect = !skipped && isReadingMatch(userInput, currentItem.reading);
 
-        if (isCorrect) s.correctCount++;
-        else s.wrongCount++;
+    s.answered = true;
+    s.lastAnswerCorrect = isCorrect;
+    s.lastUserInput = skipped ? '(Bỏ qua)' : userInput.trim();
 
-        const outcome = this.recordResult(currentItem.id, isCorrect, s.updateSRS);
-        s.lastSrsNote = outcome.note;
-        s.triggeredLeech = outcome.triggeredLeech;
+    if (isCorrect) s.correctCount++;
+    else s.wrongCount++;
 
-        s.results.push({ item: currentItem, isCorrect, userInput: s.lastUserInput });
-        this.render();
-    },
+    const outcome = this.recordResult(currentItem.id, isCorrect, s.updateSRS);
+    s.lastSrsNote = outcome.note;
+    s.triggeredLeech = outcome.triggeredLeech;
 
-    goNextQuestion() {
-        const s = this.session;
-        if (!s) return;
-        s.index++;
-        s.answered = false;
-        s.lastAnswerCorrect = false;
-        s.lastUserInput = '';
-        s.lastSrsNote = '';
-        s.triggeredLeech = false;
-        s.showHint = this.alwaysShowHint;
-        this.render();
-    },
+    s.results.push({ item: currentItem, isCorrect, userInput: s.lastUserInput });
+    this.render();
+  },
 
-    render() {
-        if (!this.container) return;
+  goNextQuestion() {
+    const s = this.session;
+    if (!s) return;
+    s.index++;
+    s.answered = false;
+    s.lastAnswerCorrect = false;
+    s.lastUserInput = '';
+    s.lastSrsNote = '';
+    s.triggeredLeech = false;
+    s.showHint = this.alwaysShowHint;
+    this.render();
+  },
 
-        // 1. Màn hình chọn chế độ Luyện đọc
-        if (!this.session) {
-            const allVocab = getVocabList();
-            const eligible = getKanjiPracticeEligible(allVocab);
-            const dueList = eligible.filter((i) => getReviewTimeStatus(i).isDue);
-            const leechList = eligible.filter((i) => isLeech(i));
-            const masteredCount = allVocab.filter((i) => clampLevel(i.level) === 9).length;
+  render() {
+    if (!this.container) return;
 
-            this.container.innerHTML = `
+    // 1. Màn hình chọn chế độ Luyện đọc
+    if (!this.session) {
+      const allVocab = getVocabList();
+      const eligible = getKanjiPracticeEligible(allVocab);
+      const dueList = eligible.filter((i) => getReviewTimeStatus(i).isDue);
+      const leechList = eligible.filter((i) => isLeech(i));
+      const masteredCount = allVocab.filter((i) => clampLevel(i.level) === 9).length;
+
+      this.container.innerHTML = `
         <div class="shell-card">
           <h2 style="margin-top: 0;">⌨️ Luyện đọc Kanji (Gõ phiên âm Kana)</h2>
           <p style="color: var(--shell-text-muted); margin-top: 4px; line-height: 1.55;">
@@ -217,36 +218,36 @@ export const TuVungReadingModule = {
         </div>
       `;
 
-            this.container.querySelector('#opt-show-hint').addEventListener('change', (e) => {
-                this.alwaysShowHint = e.target.checked;
-            });
-            this.container.querySelector('#opt-free-srs').addEventListener('change', (e) => {
-                this.updateSRSInFreeMode = e.target.checked;
-            });
-            this.container.querySelector('#btn-start-due').addEventListener('click', () => {
-                this.startSession(dueList, { updateSRS: true, modeLabel: 'Luyện đọc theo lịch SRS' });
-                this.render();
-            });
-            this.container.querySelector('#btn-start-leech').addEventListener('click', () => {
-                this.startSession(leechList, { updateSRS: true, modeLabel: 'Củng cố từ hay sai' });
-                this.render();
-            });
-            this.container.querySelector('#btn-start-all').addEventListener('click', () => {
-                this.startSession(eligible, { updateSRS: this.updateSRSInFreeMode, modeLabel: 'Luyện tất cả từ có Kanji' });
-                this.render();
-            });
-            return;
-        }
+      this.container.querySelector('#opt-show-hint').addEventListener('change', (e) => {
+        this.alwaysShowHint = e.target.checked;
+      });
+      this.container.querySelector('#opt-free-srs').addEventListener('change', (e) => {
+        this.updateSRSInFreeMode = e.target.checked;
+      });
+      this.container.querySelector('#btn-start-due').addEventListener('click', () => {
+        this.startSession(dueList, { updateSRS: true, modeLabel: 'Luyện đọc theo lịch SRS' });
+        this.render();
+      });
+      this.container.querySelector('#btn-start-leech').addEventListener('click', () => {
+        this.startSession(leechList, { updateSRS: true, modeLabel: 'Củng cố từ hay sai' });
+        this.render();
+      });
+      this.container.querySelector('#btn-start-all').addEventListener('click', () => {
+        this.startSession(eligible, { updateSRS: this.updateSRSInFreeMode, modeLabel: 'Luyện tất cả từ có Kanji' });
+        this.render();
+      });
+      return;
+    }
 
-        const s = this.session;
+    const s = this.session;
 
-        // 2. Màn hình tổng kết sau khi hoàn thành phiên
-        if (s.index >= s.queue.length) {
-            const total = s.results.length;
-            const accuracy = total > 0 ? Math.round((s.correctCount / total) * 100) : 0;
-            const wrongItems = s.results.filter((r) => !r.isCorrect).map((r) => r.item);
+    // 2. Màn hình tổng kết sau khi hoàn thành phiên
+    if (s.index >= s.queue.length) {
+      const total = s.results.length;
+      const accuracy = total > 0 ? Math.round((s.correctCount / total) * 100) : 0;
+      const wrongItems = s.results.filter((r) => !r.isCorrect).map((r) => r.item);
 
-            this.container.innerHTML = `
+      this.container.innerHTML = `
         <div class="quiz-container">
           <div class="shell-card">
             <h2 style="margin-top: 0; text-align: center;">🎉 Hoàn thành phiên luyện đọc!</h2>
@@ -271,8 +272,8 @@ export const TuVungReadingModule = {
                   </div>
                   <div style="text-align: right; flex-shrink: 0;">
                     ${r.isCorrect
-                    ? '<span style="color: var(--shell-success); font-weight: 800;">✓ Đúng</span>'
-                    : `<span style="color: var(--shell-danger); font-weight: 800;">✕ Bạn gõ: ${escapeHTML(r.userInput)}</span>`}
+          ? '<span style="color: var(--shell-success); font-weight: 800;">✓ Đúng</span>'
+          : `<span style="color: var(--shell-danger); font-weight: 800;">✕ Bạn gõ: ${escapeHTML(r.userInput)}</span>`}
                   </div>
                 </div>
               `).join('')}
@@ -295,30 +296,30 @@ export const TuVungReadingModule = {
         </div>
       `;
 
-            const retryBtn = this.container.querySelector('#btn-retry-wrong');
-            if (retryBtn) {
-                retryBtn.addEventListener('click', () => {
-                    this.startSession(wrongItems, { updateSRS: false, modeLabel: 'Luyện lại các từ sai' });
-                    this.render();
-                });
-            }
-            this.container.querySelector('#btn-finish-setup').addEventListener('click', () => {
-                this.session = null;
-                this.render();
-            });
-            this.container.querySelector('#btn-finish-home').addEventListener('click', () => {
-                this.session = null;
-                this.navigateTo('home');
-            });
-            return;
-        }
+      const retryBtn = this.container.querySelector('#btn-retry-wrong');
+      if (retryBtn) {
+        retryBtn.addEventListener('click', () => {
+          this.startSession(wrongItems, { updateSRS: false, modeLabel: 'Luyện lại các từ sai' });
+          this.render();
+        });
+      }
+      this.container.querySelector('#btn-finish-setup').addEventListener('click', () => {
+        this.session = null;
+        this.render();
+      });
+      this.container.querySelector('#btn-finish-home').addEventListener('click', () => {
+        this.session = null;
+        this.navigateTo('home');
+      });
+      return;
+    }
 
-        // 3. Màn hình trả lời câu hỏi
-        const currentItem = s.queue[s.index];
-        const latestItem = getVocabList().find((x) => x.id === currentItem.id) || currentItem;
-        const progressPct = Math.round(((s.index + (s.answered ? 1 : 0)) / s.queue.length) * 100);
+    // 3. Màn hình trả lời câu hỏi
+    const currentItem = s.queue[s.index];
+    const latestItem = getVocabList().find((x) => x.id === currentItem.id) || currentItem;
+    const progressPct = Math.round(((s.index + (s.answered ? 1 : 0)) / s.queue.length) * 100);
 
-        this.container.innerHTML = `
+    this.container.innerHTML = `
       <div class="quiz-container">
         <div class="shell-card">
           <div class="quiz-header-bar">
@@ -404,51 +405,51 @@ export const TuVungReadingModule = {
       </div>
     `;
 
-        this.container.querySelector('#btn-quit-quiz').addEventListener('click', () => {
-            this.session = null;
-            this.render();
-        });
+    this.container.querySelector('#btn-quit-quiz').addEventListener('click', () => {
+      this.session = null;
+      this.render();
+    });
 
-        const hintBtn = this.container.querySelector('#btn-show-hint');
-        if (hintBtn) {
-            hintBtn.addEventListener('click', () => {
-                s.showHint = true;
-                this.render();
-            });
-        }
-
-        const inputEl = this.container.querySelector('#quiz-kana-input');
-        if (!s.answered) {
-            inputEl.focus();
-            const handleCheck = () => {
-                if (!inputEl.value.trim()) {
-                    showToast('Hãy nhập phiên âm Kana trước khi kiểm tra nhé!');
-                    inputEl.focus();
-                    return;
-                }
-                this.checkCurrentAnswer(inputEl.value, false);
-            };
-
-            this.container.querySelector('#btn-check-answer').addEventListener('click', handleCheck);
-            this.container.querySelector('#btn-skip-question').addEventListener('click', () => {
-                this.checkCurrentAnswer('', true);
-            });
-            inputEl.addEventListener('keydown', (e) => {
-                if (e.key === 'Enter' && !e.isComposing) {
-                    e.preventDefault();
-                    handleCheck();
-                }
-            });
-        } else {
-            const nextBtn = this.container.querySelector('#btn-next-question');
-            nextBtn.focus();
-            nextBtn.addEventListener('click', () => this.goNextQuestion());
-            inputEl.addEventListener('keydown', (e) => {
-                if (e.key === 'Enter') {
-                    e.preventDefault();
-                    this.goNextQuestion();
-                }
-            });
-        }
+    const hintBtn = this.container.querySelector('#btn-show-hint');
+    if (hintBtn) {
+      hintBtn.addEventListener('click', () => {
+        s.showHint = true;
+        this.render();
+      });
     }
+
+    const inputEl = this.container.querySelector('#quiz-kana-input');
+    if (!s.answered) {
+      inputEl.focus();
+      const handleCheck = () => {
+        if (!inputEl.value.trim()) {
+          showToast('Hãy nhập phiên âm Kana trước khi kiểm tra nhé!');
+          inputEl.focus();
+          return;
+        }
+        this.checkCurrentAnswer(inputEl.value, false);
+      };
+
+      this.container.querySelector('#btn-check-answer').addEventListener('click', handleCheck);
+      this.container.querySelector('#btn-skip-question').addEventListener('click', () => {
+        this.checkCurrentAnswer('', true);
+      });
+      inputEl.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.isComposing) {
+          e.preventDefault();
+          handleCheck();
+        }
+      });
+    } else {
+      const nextBtn = this.container.querySelector('#btn-next-question');
+      nextBtn.focus();
+      nextBtn.addEventListener('click', () => this.goNextQuestion());
+      inputEl.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          this.goNextQuestion();
+        }
+      });
+    }
+  }
 };
