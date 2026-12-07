@@ -29,21 +29,181 @@ import { GrammarIO } from './nguphap-io.js';
 export const NguPhapListModule = {
   title: 'Ngữ pháp / Danh sách',
   searchQuery: '',
+  searchTerms: [], // Danh sách chip từ khóa tìm kiếm đồng thời
+  searchMode: 'or', // 'or' (khớp 1 trong các từ) | 'and' (khớp tất cả từ)
   levelFilter: 'all', // 'all', 'due', 'leech', hoặc '0'..'9'
   expandedIds: new Set(),
   selectedIds: new Set(),
   qvHistoryStack: [],
   qvCurrentId: null,
+  pendingJumpId: null, // Nhận lệnh nhảy tới thẻ từ mục Ngữ pháp liên quan bên Từ vựng
   highlightTimer: null,
+  _isComposing: false,
 
   mount(container, navigateTo) {
     this.container = container;
     this.navigateTo = navigateTo;
-    this.render();
+    this._isComposing = false;
+    this.renderShell();
+    this.renderDynamic();
+
+    if (this.pendingJumpId) {
+      const targetId = this.pendingJumpId;
+      this.pendingJumpId = null;
+      requestAnimationFrame(() => this.jumpToCard(targetId));
+    }
   },
 
   unmount() {
     clearTimeout(this.highlightTimer);
+    this._isComposing = false;
+  },
+
+  render() {
+    if (!this.container) return;
+    if (!this.container.querySelector('#np-item-list')) {
+      this.renderShell();
+    }
+    this.renderDynamic();
+  },
+
+  /**
+   * Vẽ khung cố định 1 lần duy nhất để giữ nguyên ô <input> tìm kiếm (sửa dứt điểm lỗi IME Kanji)
+   */
+  renderShell() {
+    this.container.innerHTML = `
+      <div id="view-nguphap-list">
+        <div class="list-toolbar">
+          <div class="multi-search-box" id="np-search-box">
+            <span class="multi-search-icon" aria-hidden="true">🔍</span>
+            <div class="multi-search-field" id="np-search-field">
+              <div class="multi-search-chips" id="np-search-chips"></div>
+              <input
+                type="text"
+                class="multi-search-input"
+                id="np-search-input"
+                placeholder="Tìm mẫu ngữ pháp (nhấn Space / Enter để tách nhiều từ khóa)..."
+                autocomplete="off"
+                value="${escapeHTML(this.searchQuery)}"
+              >
+            </div>
+            <div class="multi-search-controls">
+              <button
+                type="button"
+                class="multi-search-mode-btn"
+                id="np-search-mode"
+                title="Chuyển chế độ khớp nhiều từ: OR (chứa 1 trong các từ) / AND (chứa tất cả từ)"
+              >OR</button>
+              <button
+                type="button"
+                class="multi-search-clear-btn"
+                id="np-search-clear"
+                title="Xóa nhanh toàn bộ từ khóa tìm kiếm"
+                aria-label="Xóa tìm kiếm"
+                style="display: none;"
+              >✕</button>
+            </div>
+          </div>
+          <div class="list-toolbar-actions" id="np-toolbar-actions"></div>
+        </div>
+
+        <div class="level-legend" id="np-level-legend"></div>
+        <div class="item-list" id="np-item-list"></div>
+      </div>
+    `;
+
+    const searchBox = this.container.querySelector('#np-search-box');
+    const searchInput = this.container.querySelector('#np-search-input');
+    const modeBtn = this.container.querySelector('#np-search-mode');
+    const clearBtn = this.container.querySelector('#np-search-clear');
+
+    searchBox.addEventListener('click', (e) => {
+      if (e.target.closest('button')) return;
+      searchInput.focus();
+    });
+
+    searchInput.addEventListener('compositionstart', () => {
+      this._isComposing = true;
+    });
+
+    searchInput.addEventListener('compositionend', () => {
+      this._isComposing = false;
+      this.handleSearchInput(searchInput);
+    });
+
+    searchInput.addEventListener('input', () => {
+      if (this._isComposing) return;
+      this.handleSearchInput(searchInput);
+    });
+
+    searchInput.addEventListener('keydown', (e) => {
+      if (e.isComposing || e.keyCode === 229 || this._isComposing) return;
+
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        const trimmed = searchInput.value.trim();
+        if (trimmed) {
+          this.addSearchTermsFromText(trimmed);
+          searchInput.value = '';
+          this.searchQuery = '';
+          this.renderDynamic();
+        }
+      } else if (
+        e.key === 'Backspace' &&
+        searchInput.value === '' &&
+        this.searchTerms.length > 0
+      ) {
+        this.searchTerms.pop();
+        this.renderDynamic();
+      }
+    });
+
+    modeBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.searchMode = this.searchMode === 'or' ? 'and' : 'or';
+      this.renderDynamic();
+      searchInput.focus();
+    });
+
+    clearBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.searchTerms = [];
+      this.searchQuery = '';
+      searchInput.value = '';
+      this.renderDynamic();
+      searchInput.focus();
+    });
+  },
+
+  addSearchTermsFromText(text) {
+    const tokens = String(text || '')
+      .split(/[\s\u3000]+/)
+      .map((t) => t.trim())
+      .filter(Boolean);
+
+    tokens.forEach((tok) => {
+      const lower = tok.toLowerCase();
+      if (!this.searchTerms.some((existing) => existing.toLowerCase() === lower)) {
+        this.searchTerms.push(tok);
+      }
+    });
+  },
+
+  handleSearchInput(inputEl) {
+    const raw = inputEl.value;
+    if (/[\s\u3000]/.test(raw)) {
+      const parts = raw.split(/[\s\u3000]+/);
+      const tail = parts.pop() || '';
+      parts.forEach((part) => {
+        const cleaned = part.trim();
+        if (cleaned) this.addSearchTermsFromText(cleaned);
+      });
+      inputEl.value = tail;
+      this.searchQuery = tail;
+    } else {
+      this.searchQuery = raw;
+    }
+    this.renderDynamic();
   },
 
   openQuickView(grammarId, isChained = false) {
@@ -190,6 +350,7 @@ export const NguPhapListModule = {
       title: '🔗 Xem nhanh mẫu ngữ pháp',
       bodyHtml,
       showBack: this.qvHistoryStack.length > 0,
+      jumpLabel: '📍 Đi tới thẻ trong danh sách →',
       onBack: () => {
         if (this.qvHistoryStack.length === 0) return;
         const prevId = this.qvHistoryStack.pop();
@@ -218,13 +379,19 @@ export const NguPhapListModule = {
     if (!this.container) return;
 
     let targetEl = this.container.querySelector(`.study-card[data-id="${targetId}"]`);
-    if (!targetEl && (this.searchQuery || this.levelFilter !== 'all')) {
+    if (
+      !targetEl &&
+      (this.searchQuery || this.searchTerms.length > 0 || this.levelFilter !== 'all')
+    ) {
       this.searchQuery = '';
+      this.searchTerms = [];
       this.levelFilter = 'all';
+      const inputEl = this.container.querySelector('#np-search-input');
+      if (inputEl) inputEl.value = '';
     }
 
     this.expandedIds.add(targetId);
-    this.render();
+    this.renderDynamic();
 
     targetEl = this.container.querySelector(`.study-card[data-id="${targetId}"]`);
     if (!targetEl) {
@@ -262,7 +429,7 @@ export const NguPhapListModule = {
       similar: '',
       similarIds: [],
       level: 0,
-      nextReviewAt: Date.now(),
+      nextReviewAt: calcNextReviewAt(0),
       correctCount: 0,
       wrongCount: 0
     };
@@ -385,7 +552,6 @@ export const NguPhapListModule = {
           >${escapeHTML(item.examples)}</textarea>
         </div>
 
-        <!-- BỘ CHỌN LIÊN KẾT PHÂN BIỆT -->
         <div class="form-field">
           <label class="form-label">
             <span>⚖️ Phân biệt</span>
@@ -412,7 +578,6 @@ export const NguPhapListModule = {
           </div>
         </div>
 
-        <!-- BỘ CHỌN LIÊN KẾT MẪU TƯƠNG TỰ -->
         <div class="form-field">
           <label class="form-label">
             <span>≈ Mẫu tương tự</span>
@@ -439,7 +604,6 @@ export const NguPhapListModule = {
           </div>
         </div>
 
-        <!-- SWITCH GẠT 1 CHIỀU / 2 CHIỀU (MẶC ĐỊNH 1 CHIỀU) -->
         <div class="bidirectional-switch-box">
           <div class="switch-info">
             <span class="switch-title">🔁 Tự động liên kết 2 chiều</span>
@@ -590,7 +754,6 @@ export const NguPhapListModule = {
           const idx = list.findIndex((x) => x.id === item.id);
           if (idx !== -1) list[idx] = payload;
         } else {
-          // Ngữ pháp thêm trực tiếp từ web hiển thị lên đầu danh sách
           list.unshift(payload);
         }
 
@@ -625,21 +788,30 @@ export const NguPhapListModule = {
           );
         }
 
-        this.render();
+        this.renderDynamic();
       }
     });
   },
 
-  render() {
+  /**
+   * Chỉ cập nhật vùng dữ liệu động để giữ nguyên trạng thái focus & bộ gõ IME của ô tìm kiếm
+   */
+  renderDynamic() {
+    if (!this.container) return;
+
     const allItems = getGrammarList();
     const grammarMap = new Map(allItems.map((x) => [x.id, x]));
 
-    // Tự dọn các ID đã bị xóa khỏi danh sách đang chọn
     for (const id of [...this.selectedIds]) {
       if (!grammarMap.has(id)) this.selectedIds.delete(id);
     }
 
-    const q = this.searchQuery.trim().toLowerCase();
+    const draftTerm = this.searchQuery.trim();
+    const activeTerms = [
+      ...this.searchTerms,
+      ...(draftTerm ? [draftTerm] : [])
+    ].map((t) => t.toLowerCase());
+
     const leechCount = allItems.filter((i) => isLeech(i)).length;
 
     const filtered = allItems.filter((item) => {
@@ -652,7 +824,8 @@ export const NguPhapListModule = {
       ) {
         return false;
       }
-      if (!q) return true;
+
+      if (activeTerms.length === 0) return true;
 
       const linkedPatternsText = [
         ...(item.distinctionIds || []),
@@ -663,7 +836,7 @@ export const NguPhapListModule = {
         .map((g) => `${g.pattern} ${g.group}`)
         .join(' ');
 
-      return [
+      const haystack = [
         item.pattern,
         item.group,
         item.meaning,
@@ -676,10 +849,75 @@ export const NguPhapListModule = {
         linkedPatternsText
       ]
         .join(' ')
-        .toLowerCase()
-        .includes(q);
+        .toLowerCase();
+
+      if (this.searchMode === 'and') {
+        return activeTerms.every((term) => haystack.includes(term));
+      }
+      return activeTerms.some((term) => haystack.includes(term));
     });
 
+    // 1. Cập nhật chip tìm kiếm, công tắc OR/AND & nút Clear nhanh
+    const chipsWrap = this.container.querySelector('#np-search-chips');
+    const modeBtn = this.container.querySelector('#np-search-mode');
+    const clearBtn = this.container.querySelector('#np-search-clear');
+    const searchInput = this.container.querySelector('#np-search-input');
+
+    if (chipsWrap) {
+      chipsWrap.innerHTML = this.searchTerms
+        .map(
+          (term, idx) => `
+          <span class="search-term-chip chip-color-${idx % 5}">
+            <span class="search-term-text">${escapeHTML(term)}</span>
+            <button
+              type="button"
+              class="search-term-remove"
+              data-remove-term-idx="${idx}"
+              title="Xóa từ khóa '${escapeHTML(term)}'"
+              aria-label="Xóa từ khóa ${escapeHTML(term)}"
+            >×</button>
+          </span>
+        `
+        )
+        .join('');
+
+      chipsWrap.querySelectorAll('[data-remove-term-idx]').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const idx = parseInt(btn.dataset.removeTermIdx, 10);
+          if (!Number.isNaN(idx)) {
+            this.searchTerms.splice(idx, 1);
+            this.renderDynamic();
+            if (searchInput) searchInput.focus();
+          }
+        });
+      });
+    }
+
+    if (searchInput) {
+      searchInput.placeholder =
+        this.searchTerms.length > 0
+          ? 'Gõ thêm từ khóa...'
+          : 'Tìm mẫu ngữ pháp (nhấn Space / Enter để tách nhiều từ khóa)...';
+    }
+
+    if (modeBtn) {
+      const hasMulti = activeTerms.length >= 2 || this.searchTerms.length >= 1;
+      modeBtn.style.display = hasMulti ? 'inline-flex' : 'none';
+      modeBtn.textContent = this.searchMode === 'or' ? 'OR' : 'AND';
+      modeBtn.classList.toggle('is-and', this.searchMode === 'and');
+      modeBtn.title =
+        this.searchMode === 'or'
+          ? 'Đang tìm kiểu HOẶC (OR): hiển thị mẫu chứa bất kỳ từ khóa nào — bấm để đổi sang VÀ (AND)'
+          : 'Đang tìm kiểu VÀ (AND): chỉ hiển thị mẫu chứa đồng thời TẤT CẢ từ khóa — bấm để đổi sang HOẶC (OR)';
+    }
+
+    if (clearBtn) {
+      const hasAnySearch = this.searchTerms.length > 0 || this.searchQuery.length > 0;
+      clearBtn.style.display = hasAnySearch ? 'inline-flex' : 'none';
+    }
+
+    // 2. Cập nhật thanh nút hành động
     const hasAnyDetails = (i) =>
       Boolean(
         i.notes ||
@@ -696,10 +934,58 @@ export const NguPhapListModule = {
       expandableItems.length > 0 &&
       expandableItems.every((i) => this.expandedIds.has(i.id));
 
-    // Cách A: Chọn tất cả / Bỏ chọn chỉ tác động lên các mẫu đang hiển thị (filtered)
     const allVisibleSelected =
       filtered.length > 0 && filtered.every((i) => this.selectedIds.has(i.id));
 
+    const actionsEl = this.container.querySelector('#np-toolbar-actions');
+    actionsEl.innerHTML = `
+      ${
+        filtered.length > 0
+          ? `
+        <button type="button" class="shell-secondary-btn" id="np-select-all">
+          ${allVisibleSelected ? `☐ Bỏ chọn (${filtered.length})` : `☑️ Chọn tất cả (${filtered.length})`}
+        </button>
+      `
+          : ''
+      }
+      ${
+        this.selectedIds.size > 0
+          ? `
+        <button type="button" class="shell-danger-btn" id="np-bulk-delete">
+          🗑️ Xóa (${this.selectedIds.size})
+        </button>
+      `
+          : ''
+      }
+      ${
+        expandableItems.length > 0
+          ? `
+        <button type="button" class="shell-secondary-btn" id="np-toggle-all">
+          ${allExpanded ? '▴ Thu gọn' : '▾ Mở chi tiết'}
+        </button>
+      `
+          : ''
+      }
+      <button type="button" class="shell-secondary-btn" id="np-import-btn">📥 Nhập file</button>
+      <button type="button" class="shell-secondary-btn" id="np-export-btn">📤 Xuất file</button>
+      <button type="button" class="shell-action-btn" id="np-add-btn">➕ Thêm ngữ pháp</button>
+    `;
+
+    // 3. Cập nhật dải lọc cấp độ
+    const legendEl = this.container.querySelector('#np-level-legend');
+    legendEl.innerHTML = [
+      `<button type="button" class="level-filter-chip ${this.levelFilter === 'all' ? 'active' : ''}" data-lv-filter="all">Tất cả (${allItems.length})</button>`,
+      `<button type="button" class="level-filter-chip ${this.levelFilter === 'due' ? 'active' : ''}" data-lv-filter="due">🔥 Đến giờ ôn</button>`,
+      `<button type="button" class="level-filter-chip leech-chip ${this.levelFilter === 'leech' ? 'active' : ''}" data-lv-filter="leech">⚠️ Hay sai (${leechCount})</button>`,
+      ...LEVEL_CONFIG.map((c) => {
+        const count = allItems.filter((i) => clampLevel(i.level) === c.lv).length;
+        if (count === 0 && this.levelFilter !== String(c.lv)) return '';
+        const label = c.lv === 9 ? `Lv 9 ★ (${count})` : `Lv ${c.lv} (${count})`;
+        return `<button type="button" class="level-filter-chip ${this.levelFilter === String(c.lv) ? 'active' : ''}" data-lv-filter="${c.lv}">${label}</button>`;
+      })
+    ].join('');
+
+    // 4. Cập nhật danh sách thẻ Ngữ pháp
     const renderLinkChips = (ids = [], type) => {
       const linked = ids.map((id) => grammarMap.get(id)).filter(Boolean);
       if (linked.length === 0) return '';
@@ -719,9 +1005,10 @@ export const NguPhapListModule = {
       `;
     };
 
-    const cardsHtml =
+    const listEl = this.container.querySelector('#np-item-list');
+    listEl.innerHTML =
       filtered.length === 0
-        ? `<div class="shell-card empty-state">Chưa có mẫu ngữ pháp nào${allItems.length > 0 ? ' khớp bộ lọc hiện tại' : ''}. Hãy bấm <strong>➕ Thêm ngữ pháp</strong> hoặc <strong>📥 Nhập file</strong> nhé!</div>`
+        ? `<div class="shell-card empty-state">Chưa có mẫu ngữ pháp nào${allItems.length > 0 ? ' khớp từ khóa / bộ lọc hiện tại' : ''}. Hãy bấm <strong>➕ Thêm ngữ pháp</strong> hoặc <strong>📥 Nhập file</strong> nhé!</div>`
         : filtered
             .map((item) => {
               const hasDist = Boolean(
@@ -760,7 +1047,6 @@ export const NguPhapListModule = {
                         ${item.group ? `<span class="grammar-group-badge">${escapeHTML(item.group)}</span>` : ''}
                       </div>
 
-                      <!-- Ý nghĩa đứng trước Cấu trúc (Cách chia) -->
                       <div class="vocab-meaning grammar-meaning">${escapeHTML(item.meaning)}</div>
                       ${item.formation ? `<div class="grammar-formation">${escapeHTML(item.formation)}</div>` : ''}
 
@@ -864,89 +1150,15 @@ export const NguPhapListModule = {
             })
             .join('');
 
-    const filterChipsHtml = [
-      `<button type="button" class="level-filter-chip ${this.levelFilter === 'all' ? 'active' : ''}" data-lv-filter="all">Tất cả (${allItems.length})</button>`,
-      `<button type="button" class="level-filter-chip ${this.levelFilter === 'due' ? 'active' : ''}" data-lv-filter="due">🔥 Đến giờ ôn</button>`,
-      `<button type="button" class="level-filter-chip leech-chip ${this.levelFilter === 'leech' ? 'active' : ''}" data-lv-filter="leech">⚠️ Hay sai (${leechCount})</button>`,
-      ...LEVEL_CONFIG.map((c) => {
-        const count = allItems.filter((i) => clampLevel(i.level) === c.lv).length;
-        if (count === 0 && this.levelFilter !== String(c.lv)) return '';
-        const label = c.lv === 9 ? `Lv 9 ★ (${count})` : `Lv ${c.lv} (${count})`;
-        return `<button type="button" class="level-filter-chip ${this.levelFilter === String(c.lv) ? 'active' : ''}" data-lv-filter="${c.lv}">${label}</button>`;
-      })
-    ].join('');
-
-    this.container.innerHTML = `
-      <div id="view-nguphap-list">
-        <div class="list-toolbar">
-          <div class="list-search-wrap">
-            <span class="list-search-icon">🔍</span>
-            <input
-              type="text"
-              class="list-search-input"
-              id="np-search-input"
-              placeholder="Tìm theo mẫu câu, nhóm, ý nghĩa, phân biệt, mẫu tương tự..."
-              value="${escapeHTML(this.searchQuery)}"
-            >
-          </div>
-          <div class="list-toolbar-actions">
-            ${
-              filtered.length > 0
-                ? `
-              <button type="button" class="shell-secondary-btn" id="np-select-all">
-                ${allVisibleSelected ? `☐ Bỏ chọn (${filtered.length})` : `☑️ Chọn tất cả (${filtered.length})`}
-              </button>
-            `
-                : ''
-            }
-            ${
-              this.selectedIds.size > 0
-                ? `
-              <button type="button" class="shell-danger-btn" id="np-bulk-delete">
-                🗑️ Xóa (${this.selectedIds.size})
-              </button>
-            `
-                : ''
-            }
-            ${
-              expandableItems.length > 0
-                ? `
-              <button type="button" class="shell-secondary-btn" id="np-toggle-all">
-                ${allExpanded ? '▴ Thu gọn' : '▾ Mở chi tiết'}
-              </button>
-            `
-                : ''
-            }
-            <button type="button" class="shell-secondary-btn" id="np-import-btn">📥 Nhập file</button>
-            <button type="button" class="shell-secondary-btn" id="np-export-btn">📤 Xuất file</button>
-            <button type="button" class="shell-action-btn" id="np-add-btn">➕ Thêm ngữ pháp</button>
-          </div>
-        </div>
-
-        <div class="level-legend">${filterChipsHtml}</div>
-        <div class="item-list">${cardsHtml}</div>
-      </div>
-    `;
-
-    // --- Gắn sự kiện tương tác ---
-    const searchInput = this.container.querySelector('#np-search-input');
-    searchInput.addEventListener('input', (e) => {
-      this.searchQuery = e.target.value;
-      const pos = e.target.selectionStart;
-      this.render();
-      const newInput = this.container.querySelector('#np-search-input');
-      newInput.focus();
-      newInput.setSelectionRange(pos, pos);
-    });
-
-    this.container.querySelectorAll('[data-lv-filter]').forEach((btn) => {
+    // --- Gắn sự kiện cho vùng động ---
+    legendEl.querySelectorAll('[data-lv-filter]').forEach((btn) => {
       btn.addEventListener('click', () => {
         this.levelFilter = btn.dataset.lvFilter;
-        this.render();
+        this.renderDynamic();
       });
     });
 
-    const selectAllBtn = this.container.querySelector('#np-select-all');
+    const selectAllBtn = actionsEl.querySelector('#np-select-all');
     if (selectAllBtn) {
       selectAllBtn.addEventListener('click', () => {
         if (allVisibleSelected) {
@@ -954,32 +1166,32 @@ export const NguPhapListModule = {
         } else {
           filtered.forEach((i) => this.selectedIds.add(i.id));
         }
-        this.render();
+        this.renderDynamic();
       });
     }
 
-    this.container.querySelector('#np-import-btn').addEventListener('click', () => {
-      GrammarIO.openImportModal(() => this.render());
+    actionsEl.querySelector('#np-import-btn').addEventListener('click', () => {
+      GrammarIO.openImportModal(() => this.renderDynamic());
     });
 
-    this.container.querySelector('#np-export-btn').addEventListener('click', () => {
+    actionsEl.querySelector('#np-export-btn').addEventListener('click', () => {
       GrammarIO.openExportModal(this.selectedIds);
     });
 
-    this.container.querySelector('#np-add-btn').addEventListener('click', () => {
+    actionsEl.querySelector('#np-add-btn').addEventListener('click', () => {
       this.openFormModal(null);
     });
 
-    const toggleAllBtn = this.container.querySelector('#np-toggle-all');
+    const toggleAllBtn = actionsEl.querySelector('#np-toggle-all');
     if (toggleAllBtn) {
       toggleAllBtn.addEventListener('click', () => {
         if (allExpanded) expandableItems.forEach((i) => this.expandedIds.delete(i.id));
         else expandableItems.forEach((i) => this.expandedIds.add(i.id));
-        this.render();
+        this.renderDynamic();
       });
     }
 
-    const bulkBtn = this.container.querySelector('#np-bulk-delete');
+    const bulkBtn = actionsEl.querySelector('#np-bulk-delete');
     if (bulkBtn) {
       bulkBtn.addEventListener('click', () => {
         openConfirmModal(
@@ -991,37 +1203,37 @@ export const NguPhapListModule = {
             this.selectedIds.clear();
             saveGrammarList(remain);
             showToast('Đã xóa các mẫu ngữ pháp đã chọn!');
-            this.render();
+            this.renderDynamic();
           }
         );
       });
     }
 
-    this.container.querySelectorAll('[data-check-id]').forEach((cb) => {
+    listEl.querySelectorAll('[data-check-id]').forEach((cb) => {
       cb.addEventListener('change', () => {
         const id = cb.dataset.checkId;
         if (cb.checked) this.selectedIds.add(id);
         else this.selectedIds.delete(id);
-        this.render();
+        this.renderDynamic();
       });
     });
 
-    this.container.querySelectorAll('[data-expand-id]').forEach((btn) => {
+    listEl.querySelectorAll('[data-expand-id]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const id = btn.dataset.expandId;
         if (this.expandedIds.has(id)) this.expandedIds.delete(id);
         else this.expandedIds.add(id);
-        this.render();
+        this.renderDynamic();
       });
     });
 
-    this.container.querySelectorAll('[data-qv-open-id]').forEach((btn) => {
+    listEl.querySelectorAll('[data-qv-open-id]').forEach((btn) => {
       btn.addEventListener('click', () => {
         this.openQuickView(btn.dataset.qvOpenId, false);
       });
     });
 
-    this.container.querySelectorAll('[data-quick-lv-id]').forEach((btn) => {
+    listEl.querySelectorAll('[data-quick-lv-id]').forEach((btn) => {
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
         const id = btn.dataset.quickLvId;
@@ -1042,19 +1254,19 @@ export const NguPhapListModule = {
           saveGrammarList(latestList);
           const lvLabel = newLv === 9 ? 'Lv 9 ★ (Đã thuộc)' : `Lv ${newLv}`;
           showToast(`✨ Đã đổi "${latestList[idx].pattern}" sang ${lvLabel}`);
-          this.render();
+          this.renderDynamic();
         });
       });
     });
 
-    this.container.querySelectorAll('[data-edit-id]').forEach((btn) => {
+    listEl.querySelectorAll('[data-edit-id]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const found = getGrammarList().find((x) => x.id === btn.dataset.editId);
         if (found) this.openFormModal(found);
       });
     });
 
-    this.container.querySelectorAll('[data-delete-id]').forEach((btn) => {
+    listEl.querySelectorAll('[data-delete-id]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const id = btn.dataset.deleteId;
         const found = getGrammarList().find((x) => x.id === id);
@@ -1065,7 +1277,7 @@ export const NguPhapListModule = {
           this.expandedIds.delete(id);
           saveGrammarList(remain);
           showToast(`Đã xóa mẫu "${found.pattern}"`);
-          this.render();
+          this.renderDynamic();
         });
       });
     });

@@ -24,43 +24,228 @@ import {
   saveVocabList,
   syncBidirectionalLinks
 } from './tuvung-data.js';
+import { getGrammarList } from '../nguphap/nguphap-data.js';
+import { NguPhapListModule } from '../nguphap/nguphap-list.js';
 import { VocabIO } from './tuvung-io.js';
 import { TuVungReadingModule } from './tuvung-reading.js';
 
 export const TuVungListModule = {
   title: 'Từ vựng / Danh sách',
   searchQuery: '',
+  searchTerms: [], // Danh sách chip từ khóa tìm kiếm đồng thời
+  searchMode: 'or', // 'or' (khớp 1 trong các từ) | 'and' (khớp tất cả từ)
   levelFilter: 'all', // 'all', 'due', 'leech', hoặc '0'..'9'
   expandedIds: new Set(),
   selectedIds: new Set(),
-  qvHistoryStack: [],
-  qvCurrentId: null,
+  qvHistoryStack: [], // Mảng { kind: 'vocab' | 'grammar', id }
+  qvCurrent: null,
   highlightTimer: null,
+  _isComposing: false,
 
   mount(container, navigateTo) {
     this.container = container;
     this.navigateTo = navigateTo;
-    this.render();
+    this._isComposing = false;
+    this.renderShell();
+    this.renderDynamic();
   },
 
   unmount() {
     clearTimeout(this.highlightTimer);
+    this._isComposing = false;
   },
 
-  openQuickView(vocabId, isChained = false) {
-    const allList = getVocabList();
-    if (!allList.some((x) => x.id === vocabId)) {
-      showToast('Từ được liên kết không còn trong danh sách!');
+  /**
+   * Giữ tương thích với mọi lệnh gọi this.render() — KHÔNG phá hủy ô tìm kiếm đang gõ IME
+   */
+  render() {
+    if (!this.container) return;
+    if (!this.container.querySelector('#tv-item-list')) {
+      this.renderShell();
+    }
+    this.renderDynamic();
+  },
+
+  /**
+   * Vẽ khung cố định 1 lần duy nhất để giữ nguyên ô <input> tìm kiếm (sửa dứt điểm lỗi IME Kanji)
+   */
+  renderShell() {
+    this.container.innerHTML = `
+      <div id="view-tuvung-list">
+        <div class="list-toolbar">
+          <div class="multi-search-box" id="tv-search-box">
+            <span class="multi-search-icon" aria-hidden="true">🔍</span>
+            <div class="multi-search-field" id="tv-search-field">
+              <div class="multi-search-chips" id="tv-search-chips"></div>
+              <input
+                type="text"
+                class="multi-search-input"
+                id="tv-search-input"
+                placeholder="Tìm từ (nhấn Space / Enter để tách nhiều từ khóa)..."
+                autocomplete="off"
+                value="${escapeHTML(this.searchQuery)}"
+              >
+            </div>
+            <div class="multi-search-controls">
+              <button
+                type="button"
+                class="multi-search-mode-btn"
+                id="tv-search-mode"
+                title="Chuyển chế độ khớp nhiều từ: OR (chứa 1 trong các từ) / AND (chứa tất cả từ)"
+              >OR</button>
+              <button
+                type="button"
+                class="multi-search-clear-btn"
+                id="tv-search-clear"
+                title="Xóa nhanh toàn bộ từ khóa tìm kiếm"
+                aria-label="Xóa tìm kiếm"
+                style="display: none;"
+              >✕</button>
+            </div>
+          </div>
+          <div class="list-toolbar-actions" id="tv-toolbar-actions"></div>
+        </div>
+
+        <div class="level-legend" id="tv-level-legend"></div>
+        <div class="item-list" id="tv-item-list"></div>
+      </div>
+    `;
+
+    const searchBox = this.container.querySelector('#tv-search-box');
+    const searchInput = this.container.querySelector('#tv-search-input');
+    const modeBtn = this.container.querySelector('#tv-search-mode');
+    const clearBtn = this.container.querySelector('#tv-search-clear');
+
+    searchBox.addEventListener('click', (e) => {
+      if (e.target.closest('button')) return;
+      searchInput.focus();
+    });
+
+    // Theo dõi chuẩn sự kiện bộ gõ IME (tiếng Nhật / Telex) để không bao giờ ngắt giữa chừng
+    searchInput.addEventListener('compositionstart', () => {
+      this._isComposing = true;
+    });
+
+    searchInput.addEventListener('compositionend', () => {
+      this._isComposing = false;
+      this.handleSearchInput(searchInput);
+    });
+
+    searchInput.addEventListener('input', () => {
+      if (this._isComposing) return;
+      this.handleSearchInput(searchInput);
+    });
+
+    searchInput.addEventListener('keydown', (e) => {
+      // Tuyệt đối không can thiệp khi bộ gõ IME đang chuyển đổi Kanji / Kana
+      if (e.isComposing || e.keyCode === 229 || this._isComposing) return;
+
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        const trimmed = searchInput.value.trim();
+        if (trimmed) {
+          this.addSearchTermsFromText(trimmed);
+          searchInput.value = '';
+          this.searchQuery = '';
+          this.renderDynamic();
+        }
+      } else if (
+        e.key === 'Backspace' &&
+        searchInput.value === '' &&
+        this.searchTerms.length > 0
+      ) {
+        this.searchTerms.pop();
+        this.renderDynamic();
+      }
+    });
+
+    modeBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.searchMode = this.searchMode === 'or' ? 'and' : 'or';
+      this.renderDynamic();
+      searchInput.focus();
+    });
+
+    clearBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.searchTerms = [];
+      this.searchQuery = '';
+      searchInput.value = '';
+      this.renderDynamic();
+      searchInput.focus();
+    });
+  },
+
+  /**
+   * Thêm các từ khóa (đã tách theo dấu cách thường / dấu cách tiếng Nhật) vào danh sách chip
+   */
+  addSearchTermsFromText(text) {
+    const tokens = String(text || '')
+      .split(/[\s\u3000]+/)
+      .map((t) => t.trim())
+      .filter(Boolean);
+
+    tokens.forEach((tok) => {
+      const lower = tok.toLowerCase();
+      if (!this.searchTerms.some((existing) => existing.toLowerCase() === lower)) {
+        this.searchTerms.push(tok);
+      }
+    });
+  },
+
+  /**
+   * Xử lý khi người dùng nhập xong (hoặc gõ Space để tạo chip từ khóa riêng)
+   */
+  handleSearchInput(inputEl) {
+    const raw = inputEl.value;
+    if (/[\s\u3000]/.test(raw)) {
+      const parts = raw.split(/[\s\u3000]+/);
+      const tail = parts.pop() || '';
+      parts.forEach((part) => {
+        const cleaned = part.trim();
+        if (cleaned) this.addSearchTermsFromText(cleaned);
+      });
+      inputEl.value = tail;
+      this.searchQuery = tail;
+    } else {
+      this.searchQuery = raw;
+    }
+    this.renderDynamic();
+  },
+
+  /**
+   * Mở hộp thoại Xem nhanh cho Từ vựng hoặc Ngữ pháp liên kết (hỗ trợ dây chuyền & Quay lại)
+   */
+  openQuickView(targetId, isChained = false, kind = 'vocab') {
+    const exists =
+      kind === 'grammar'
+        ? getGrammarList().some((x) => x.id === targetId)
+        : getVocabList().some((x) => x.id === targetId);
+
+    if (!exists) {
+      showToast(
+        kind === 'grammar'
+          ? 'Mẫu ngữ pháp liên kết không còn trong kho!'
+          : 'Từ được liên kết không còn trong danh sách!'
+      );
       return;
     }
 
-    if (isChained && this.qvCurrentId && this.qvCurrentId !== vocabId) {
-      this.qvHistoryStack.push(this.qvCurrentId);
+    if (
+      isChained &&
+      this.qvCurrent &&
+      (this.qvCurrent.id !== targetId || this.qvCurrent.kind !== kind)
+    ) {
+      this.qvHistoryStack.push({ ...this.qvCurrent });
     } else if (!isChained) {
       this.qvHistoryStack = [];
     }
 
-    this.renderQuickView(vocabId);
+    if (kind === 'grammar') {
+      this.renderGrammarQuickView(targetId);
+    } else {
+      this.renderQuickView(targetId);
+    }
   },
 
   renderQuickView(vocabId) {
@@ -73,7 +258,9 @@ export const TuVungListModule = {
       return;
     }
 
-    this.qvCurrentId = vocabId;
+    const grammarMap = new Map(getGrammarList().map((g) => [g.id, g]));
+
+    this.qvCurrent = { kind: 'vocab', id: vocabId };
     const timeStatus = getReviewTimeStatus(item);
     const synLinked = (item.synonymIds || [])
       .map((id) => vocabMap.get(id))
@@ -81,14 +268,29 @@ export const TuVungListModule = {
     const antLinked = (item.antonymIds || [])
       .map((id) => vocabMap.get(id))
       .filter(Boolean);
+    const gramLinked = (item.relatedGrammarIds || [])
+      .map((id) => grammarMap.get(id))
+      .filter(Boolean);
 
-    const renderQvChips = (arr, type) =>
+    const renderQvVocabChips = (arr, type) =>
       arr
         .map(
           (target) => `
-        <button type="button" class="vocab-link-chip ${type}" data-qv-chain-id="${target.id}">
+        <button type="button" class="vocab-link-chip ${type}" data-qv-chain-kind="vocab" data-qv-chain-id="${target.id}">
           <span>🔗 ${escapeHTML(target.kanji || target.reading)}</span>
           ${target.kanji && target.reading ? `<span class="chip-sub">(${escapeHTML(target.reading)})</span>` : ''}
+        </button>
+      `
+        )
+        .join('');
+
+    const renderQvGrammarChips = (arr) =>
+      arr
+        .map(
+          (g) => `
+        <button type="button" class="vocab-link-chip gram" data-qv-chain-kind="grammar" data-qv-chain-id="${g.id}">
+          <span>📘 ${escapeHTML(g.pattern)}</span>
+          ${g.group ? `<span class="chip-sub">(${escapeHTML(g.group)})</span>` : ''}
         </button>
       `
         )
@@ -134,7 +336,7 @@ export const TuVungListModule = {
         item.extra
           ? `
         <div class="detail-box extra">
-          <div class="detail-title">💡 Mở rộng</div>
+          <div class="detail-title">💡 Cụm từ</div>
           <div class="multiline-text">${escapeHTML(item.extra)}</div>
         </div>
       `
@@ -146,7 +348,7 @@ export const TuVungListModule = {
           ? `
         <div class="detail-box syn">
           <div class="detail-title">≈ Đồng nghĩa</div>
-          ${synLinked.length > 0 ? `<div class="link-chip-row">${renderQvChips(synLinked, 'syn')}</div>` : ''}
+          ${synLinked.length > 0 ? `<div class="link-chip-row">${renderQvVocabChips(synLinked, 'syn')}</div>` : ''}
           ${item.synonyms ? `<div class="multiline-text">${escapeHTML(item.synonyms)}</div>` : ''}
         </div>
       `
@@ -158,8 +360,20 @@ export const TuVungListModule = {
           ? `
         <div class="detail-box ant">
           <div class="detail-title">⇄ Trái nghĩa</div>
-          ${antLinked.length > 0 ? `<div class="link-chip-row">${renderQvChips(antLinked, 'ant')}</div>` : ''}
+          ${antLinked.length > 0 ? `<div class="link-chip-row">${renderQvVocabChips(antLinked, 'ant')}</div>` : ''}
           ${item.antonyms ? `<div class="multiline-text">${escapeHTML(item.antonyms)}</div>` : ''}
+        </div>
+      `
+          : ''
+      }
+
+      ${
+        gramLinked.length > 0 || item.relatedGrammar
+          ? `
+        <div class="detail-box gram">
+          <div class="detail-title">📘 Ngữ pháp liên quan</div>
+          ${gramLinked.length > 0 ? `<div class="link-chip-row">${renderQvGrammarChips(gramLinked)}</div>` : ''}
+          ${item.relatedGrammar ? `<div class="multiline-text">${escapeHTML(item.relatedGrammar)}</div>` : ''}
         </div>
       `
           : ''
@@ -170,24 +384,190 @@ export const TuVungListModule = {
       title: '🔗 Xem nhanh từ liên kết',
       bodyHtml,
       showBack: this.qvHistoryStack.length > 0,
+      jumpLabel: '📍 Đi tới thẻ trong danh sách →',
       onBack: () => {
         if (this.qvHistoryStack.length === 0) return;
-        const prevId = this.qvHistoryStack.pop();
-        this.renderQuickView(prevId);
+        const prev = this.qvHistoryStack.pop();
+        if (prev.kind === 'grammar') this.renderGrammarQuickView(prev.id);
+        else this.renderQuickView(prev.id);
       },
       onJump: () => {
-        const targetId = this.qvCurrentId;
+        const targetId = this.qvCurrent?.id;
         closeQuickViewModal();
         if (targetId) this.jumpToCard(targetId);
       },
       onClose: () => {
         this.qvHistoryStack = [];
-        this.qvCurrentId = null;
+        this.qvCurrent = null;
       },
       afterRender: (bodyEl) => {
         bodyEl.querySelectorAll('[data-qv-chain-id]').forEach((btn) => {
           btn.addEventListener('click', () => {
-            this.openQuickView(btn.dataset.qvChainId, true);
+            this.openQuickView(
+              btn.dataset.qvChainId,
+              true,
+              btn.dataset.qvChainKind || 'vocab'
+            );
+          });
+        });
+      }
+    });
+  },
+
+  /**
+   * Xem nhanh mẫu Ngữ pháp được gắn ở mục "📘 Ngữ pháp liên quan" trên thẻ Từ vựng
+   */
+  renderGrammarQuickView(grammarId) {
+    const allGrammar = getGrammarList();
+    const grammarMap = new Map(allGrammar.map((g) => [g.id, g]));
+    const item = grammarMap.get(grammarId);
+
+    if (!item) {
+      closeQuickViewModal();
+      return;
+    }
+
+    this.qvCurrent = { kind: 'grammar', id: grammarId };
+    const timeStatus = getReviewTimeStatus(item);
+    const distLinked = (item.distinctionIds || [])
+      .map((id) => grammarMap.get(id))
+      .filter(Boolean);
+    const simLinked = (item.similarIds || [])
+      .map((id) => grammarMap.get(id))
+      .filter(Boolean);
+
+    const renderQvGrammarChips = (arr, type) =>
+      arr
+        .map(
+          (target) => `
+        <button type="button" class="vocab-link-chip ${type}" data-qv-chain-kind="grammar" data-qv-chain-id="${target.id}">
+          <span>🔗 ${escapeHTML(target.pattern)}</span>
+          ${target.group ? `<span class="chip-sub">(${escapeHTML(target.group)})</span>` : ''}
+        </button>
+      `
+        )
+        .join('');
+
+    const bodyHtml = `
+      ${
+        this.qvHistoryStack.length > 0
+          ? `
+        <div>
+          <span class="qv-trail">
+            🧭 Đang xem dây chuyền (${this.qvHistoryStack.length + 1} bước)
+          </span>
+        </div>
+      `
+          : ''
+      }
+
+      <div class="qv-hero">
+        <div class="qv-top-row">
+          <div style="min-width: 0; flex: 1;">
+            <div class="vocab-head" style="margin-bottom: 6px;">
+              <span class="qv-kanji">${escapeHTML(item.pattern)}</span>
+              ${item.group ? `<span class="grammar-group-badge">${escapeHTML(item.group)}</span>` : ''}
+            </div>
+          </div>
+          <div>${renderLevelBadge(item.level)}</div>
+        </div>
+
+        <div class="vocab-meaning grammar-meaning" style="margin-top: 4px;">
+          ${escapeHTML(item.meaning)}
+        </div>
+        ${item.formation ? `<div class="grammar-formation">${escapeHTML(item.formation)}</div>` : ''}
+
+        <div class="study-meta-row">
+          <span class="review-timer ${timeStatus.cls}">${timeStatus.text}</span>
+          ${renderWrongBadge(item)}
+        </div>
+      </div>
+
+      ${
+        item.notes
+          ? `
+        <div class="detail-box note">
+          <div class="detail-title">📌 Chú thích thêm</div>
+          <div class="multiline-text">${escapeHTML(item.notes)}</div>
+        </div>
+      `
+          : ''
+      }
+
+      ${
+        item.usage
+          ? `
+        <div class="detail-box extra">
+          <div class="detail-title">💡 Cách dùng / Lưu ý</div>
+          <div class="multiline-text">${escapeHTML(item.usage)}</div>
+        </div>
+      `
+          : ''
+      }
+
+      ${
+        item.examples
+          ? `
+        <div class="detail-box syn">
+          <div class="detail-title">📖 Câu ví dụ</div>
+          <div class="multiline-text">${escapeHTML(item.examples)}</div>
+        </div>
+      `
+          : ''
+      }
+
+      ${
+        distLinked.length > 0 || item.distinction
+          ? `
+        <div class="detail-box dist">
+          <div class="detail-title">⚖️ Phân biệt</div>
+          ${distLinked.length > 0 ? `<div class="link-chip-row">${renderQvGrammarChips(distLinked, 'dist')}</div>` : ''}
+          ${item.distinction ? `<div class="multiline-text">${escapeHTML(item.distinction)}</div>` : ''}
+        </div>
+      `
+          : ''
+      }
+
+      ${
+        simLinked.length > 0 || item.similar
+          ? `
+        <div class="detail-box sim">
+          <div class="detail-title">≈ Mẫu tương tự</div>
+          ${simLinked.length > 0 ? `<div class="link-chip-row">${renderQvGrammarChips(simLinked, 'sim')}</div>` : ''}
+          ${item.similar ? `<div class="multiline-text">${escapeHTML(item.similar)}</div>` : ''}
+        </div>
+      `
+          : ''
+      }
+    `;
+
+    openQuickViewModal({
+      title: '📘 Xem nhanh ngữ pháp liên quan',
+      bodyHtml,
+      showBack: this.qvHistoryStack.length > 0,
+      jumpLabel: '📍 Đi tới thẻ Ngữ pháp →',
+      onBack: () => {
+        if (this.qvHistoryStack.length === 0) return;
+        const prev = this.qvHistoryStack.pop();
+        if (prev.kind === 'grammar') this.renderGrammarQuickView(prev.id);
+        else this.renderQuickView(prev.id);
+      },
+      onJump: () => {
+        const targetGrammarId = this.qvCurrent?.id;
+        closeQuickViewModal();
+        if (targetGrammarId && typeof this.navigateTo === 'function') {
+          NguPhapListModule.pendingJumpId = targetGrammarId;
+          this.navigateTo('nguphap-list');
+        }
+      },
+      onClose: () => {
+        this.qvHistoryStack = [];
+        this.qvCurrent = null;
+      },
+      afterRender: (bodyEl) => {
+        bodyEl.querySelectorAll('[data-qv-chain-id]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            this.openQuickView(btn.dataset.qvChainId, true, 'grammar');
           });
         });
       }
@@ -198,13 +578,19 @@ export const TuVungListModule = {
     if (!this.container) return;
 
     let targetEl = this.container.querySelector(`.study-card[data-id="${targetId}"]`);
-    if (!targetEl && (this.searchQuery || this.levelFilter !== 'all')) {
+    if (
+      !targetEl &&
+      (this.searchQuery || this.searchTerms.length > 0 || this.levelFilter !== 'all')
+    ) {
       this.searchQuery = '';
+      this.searchTerms = [];
       this.levelFilter = 'all';
+      const inputEl = this.container.querySelector('#tv-search-input');
+      if (inputEl) inputEl.value = '';
     }
 
     this.expandedIds.add(targetId);
-    this.render();
+    this.renderDynamic();
 
     targetEl = this.container.querySelector(`.study-card[data-id="${targetId}"]`);
     if (!targetEl) {
@@ -227,6 +613,8 @@ export const TuVungListModule = {
     const isEdit = Boolean(editItem);
     const allVocab = getVocabList();
     const vocabMap = new Map(allVocab.map((x) => [x.id, x]));
+    const allGrammar = getGrammarList();
+    const grammarMap = new Map(allGrammar.map((g) => [g.id, g]));
 
     const item = editItem || {
       id: null,
@@ -239,14 +627,19 @@ export const TuVungListModule = {
       synonymIds: [],
       antonyms: '',
       antonymIds: [],
+      relatedGrammar: '',
+      relatedGrammarIds: [],
       level: 0,
-      nextReviewAt: Date.now(),
+      nextReviewAt: calcNextReviewAt(0),
       correctCount: 0,
       wrongCount: 0
     };
 
     const selectedSynIds = [...(item.synonymIds || [])].filter((id) => vocabMap.has(id));
     const selectedAntIds = [...(item.antonymIds || [])].filter((id) => vocabMap.has(id));
+    const selectedGrammarIds = [...(item.relatedGrammarIds || [])].filter((id) =>
+      grammarMap.has(id)
+    );
 
     openCrudModal({
       title: isEdit ? '✏️ Chỉnh sửa từ vựng' : '➕ Thêm từ vựng mới',
@@ -308,10 +701,10 @@ export const TuVungListModule = {
 
         <div class="form-field">
           <label class="form-label">
-            <span>💡 Mở rộng (mẹo nhớ, cụm từ, ghi chú)</span>
+            <span>💡 Cụm từ</span>
             <span class="form-hint">Enter xuống dòng • Thu gọn trên thẻ</span>
           </label>
-          <textarea class="form-textarea" name="extra" placeholder="Nhập cụm từ mở rộng hoặc mẹo nhớ nhanh...">${escapeHTML(item.extra)}</textarea>
+          <textarea class="form-textarea" name="extra" placeholder="Nhập các cụm từ hay đi kèm, collocation, câu ví dụ ngắn...">${escapeHTML(item.extra)}</textarea>
         </div>
 
         <div class="form-field">
@@ -358,17 +751,39 @@ export const TuVungListModule = {
 
         <div class="bidirectional-switch-box">
           <div class="switch-info">
-            <span class="switch-title">🔁 Tự động liên kết 2 chiều</span>
-            <span class="switch-desc">Mặc định tắt (1 chiều). Bật để các từ được chọn tự động gắn ngược lại từ này.</span>
+            <span class="switch-title">🔁 Tự động liên kết 2 chiều (Đồng / Trái nghĩa)</span>
+            <span class="switch-desc">Mặc định tắt (1 chiều). Bật để các từ Đồng/Trái nghĩa được chọn tự gắn ngược lại từ này.</span>
           </div>
           <label class="toggle-switch" title="Bật/tắt liên kết 2 chiều">
             <input type="checkbox" name="bidirectional" value="1">
             <span class="toggle-slider"></span>
           </label>
         </div>
+
+        <!-- MỤC CUỐI: NGỮ PHÁP LIÊN QUAN (1 CHIỀU TỪ TỪ VỰNG -> NGỮ PHÁP) -->
+        <div class="form-field">
+          <label class="form-label">
+            <span>📘 Ngữ pháp liên quan</span>
+            <span class="form-hint">Liên kết 1 chiều tới kho Ngữ pháp &amp;/hoặc ghi chú tự do</span>
+          </label>
+          <div class="link-picker-box gram" data-picker="gram">
+            <div class="link-chip-row" id="picker-chips-gram"></div>
+            <div class="picker-search-wrap">
+              <input
+                type="text"
+                class="picker-search-input"
+                id="picker-input-gram"
+                placeholder="🔍 Tìm mẫu ngữ pháp trong kho để gắn liên kết..."
+                autocomplete="off"
+              >
+              <div class="picker-dropdown" id="picker-dropdown-gram"></div>
+            </div>
+            <textarea class="form-textarea" style="min-height: 58px;" name="relatedGrammar" placeholder="Ghi chú cấu trúc / ngữ pháp liên quan tự do (Enter xuống dòng)...">${escapeHTML(item.relatedGrammar || '')}</textarea>
+          </div>
+        </div>
       `,
       afterRender: (bodyEl) => {
-        const setupPicker = (type, idList) => {
+        const setupVocabPicker = (type, idList) => {
           const chipsWrap = bodyEl.querySelector(`#picker-chips-${type}`);
           const inputEl = bodyEl.querySelector(`#picker-input-${type}`);
           const dropdownEl = bodyEl.querySelector(`#picker-dropdown-${type}`);
@@ -458,8 +873,102 @@ export const TuVungListModule = {
           renderChips();
         };
 
-        setupPicker('syn', selectedSynIds);
-        setupPicker('ant', selectedAntIds);
+        const setupGrammarPicker = (idList) => {
+          const chipsWrap = bodyEl.querySelector('#picker-chips-gram');
+          const inputEl = bodyEl.querySelector('#picker-input-gram');
+          const dropdownEl = bodyEl.querySelector('#picker-dropdown-gram');
+
+          const renderChips = () => {
+            if (idList.length === 0) {
+              chipsWrap.innerHTML = '';
+              chipsWrap.style.display = 'none';
+              return;
+            }
+            chipsWrap.style.display = 'flex';
+            chipsWrap.innerHTML = idList
+              .map((id) => {
+                const g = grammarMap.get(id);
+                if (!g) return '';
+                return `
+                  <span class="vocab-link-chip gram">
+                    <span>📘 ${escapeHTML(g.pattern)}</span>
+                    ${g.group ? `<span class="chip-sub">(${escapeHTML(g.group)})</span>` : ''}
+                    <button type="button" class="chip-remove" data-remove-id="${id}" title="Gỡ liên kết">×</button>
+                  </span>
+                `;
+              })
+              .join('');
+
+            chipsWrap.querySelectorAll('[data-remove-id]').forEach((btn) => {
+              btn.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                const idx = idList.indexOf(btn.dataset.removeId);
+                if (idx !== -1) idList.splice(idx, 1);
+                renderChips();
+                if (dropdownEl.classList.contains('open')) renderDropdown();
+              });
+            });
+          };
+
+          const renderDropdown = () => {
+            const q = inputEl.value.trim().toLowerCase();
+            const candidates = allGrammar.filter((g) => {
+              if (idList.includes(g.id)) return false;
+              if (!q) return true;
+              return [g.pattern, g.group, g.meaning, g.formation]
+                .join(' ')
+                .toLowerCase()
+                .includes(q);
+            });
+
+            if (candidates.length === 0) {
+              dropdownEl.innerHTML = `<div class="picker-empty">${
+                allGrammar.length === 0
+                  ? 'Kho Ngữ pháp đang trống'
+                  : 'Không tìm thấy mẫu ngữ pháp phù hợp'
+              }</div>`;
+            } else {
+              dropdownEl.innerHTML = candidates
+                .slice(0, 12)
+                .map(
+                  (g) => `
+                  <button type="button" class="picker-option" data-pick-id="${g.id}">
+                    <span>
+                      <span class="picker-option-main">${escapeHTML(g.pattern)}</span>
+                      ${g.group ? `<span class="picker-option-reading">${escapeHTML(g.group)}</span>` : ''}
+                    </span>
+                    <span class="picker-option-meaning">${escapeHTML(g.meaning)}</span>
+                  </button>
+                `
+                )
+                .join('');
+
+              dropdownEl.querySelectorAll('[data-pick-id]').forEach((optBtn) => {
+                optBtn.addEventListener('click', (e) => {
+                  e.preventDefault();
+                  const chosenId = optBtn.dataset.pickId;
+                  if (!idList.includes(chosenId)) {
+                    idList.push(chosenId);
+                  }
+                  inputEl.value = '';
+                  renderChips();
+                  dropdownEl.classList.remove('open');
+                });
+              });
+            }
+
+            dropdownEl.classList.add('open');
+          };
+
+          inputEl.addEventListener('focus', renderDropdown);
+          inputEl.addEventListener('input', renderDropdown);
+          renderChips();
+        };
+
+        setupVocabPicker('syn', selectedSynIds);
+        setupVocabPicker('ant', selectedAntIds);
+        setupGrammarPicker(selectedGrammarIds);
 
         bodyEl.addEventListener('click', (e) => {
           if (!e.target.closest('.picker-search-wrap')) {
@@ -500,6 +1009,8 @@ export const TuVungListModule = {
           synonymIds: [...selectedSynIds],
           antonyms: formData.get('antonyms').trim(),
           antonymIds: [...selectedAntIds],
+          relatedGrammar: formData.get('relatedGrammar').trim(),
+          relatedGrammarIds: [...selectedGrammarIds],
           level: newLevel,
           nextReviewAt,
           correctCount: isEdit ? item.correctCount || 0 : 0,
@@ -537,21 +1048,33 @@ export const TuVungListModule = {
           );
         }
 
-        this.render();
+        this.renderDynamic();
       }
     });
   },
 
-  render() {
+  /**
+   * Chỉ cập nhật các vùng dữ liệu động (chip tìm kiếm, nút thanh công cụ, bộ lọc Lv và danh sách thẻ)
+   * => Ô <input> tìm kiếm luôn giữ nguyên trạng thái focus & bộ gõ IME
+   */
+  renderDynamic() {
+    if (!this.container) return;
+
     const allItems = getVocabList();
     const vocabMap = new Map(allItems.map((x) => [x.id, x]));
+    const grammarMap = new Map(getGrammarList().map((g) => [g.id, g]));
 
-    // Tự dọn các ID đã bị xóa khỏi danh sách đang chọn
     for (const id of [...this.selectedIds]) {
       if (!vocabMap.has(id)) this.selectedIds.delete(id);
     }
 
-    const q = this.searchQuery.trim().toLowerCase();
+    // Tổng hợp toàn bộ từ khóa đang tìm (gồm các chip đã chốt + chữ đang gõ dở)
+    const draftTerm = this.searchQuery.trim();
+    const activeTerms = [
+      ...this.searchTerms,
+      ...(draftTerm ? [draftTerm] : [])
+    ].map((t) => t.toLowerCase());
+
     const leechCount = allItems.filter((i) => isLeech(i)).length;
 
     const filtered = allItems.filter((item) => {
@@ -564,7 +1087,8 @@ export const TuVungListModule = {
       ) {
         return false;
       }
-      if (!q) return true;
+
+      if (activeTerms.length === 0) return true;
 
       const linkedWordsText = [
         ...(item.synonymIds || []),
@@ -575,7 +1099,13 @@ export const TuVungListModule = {
         .map((v) => `${v.kanji} ${v.reading}`)
         .join(' ');
 
-      return [
+      const linkedGrammarText = (item.relatedGrammarIds || [])
+        .map((id) => grammarMap.get(id))
+        .filter(Boolean)
+        .map((g) => `${g.pattern} ${g.group}`)
+        .join(' ');
+
+      const haystack = [
         item.kanji,
         item.reading,
         item.pos,
@@ -583,20 +1113,89 @@ export const TuVungListModule = {
         item.extra,
         item.synonyms,
         item.antonyms,
-        linkedWordsText
+        item.relatedGrammar || '',
+        linkedWordsText,
+        linkedGrammarText
       ]
         .join(' ')
-        .toLowerCase()
-        .includes(q);
+        .toLowerCase();
+
+      if (this.searchMode === 'and') {
+        return activeTerms.every((term) => haystack.includes(term));
+      }
+      return activeTerms.some((term) => haystack.includes(term));
     });
 
+    // 1. Cập nhật các chip từ khóa màu riêng + nút OR/AND + nút Clear nhanh
+    const chipsWrap = this.container.querySelector('#tv-search-chips');
+    const modeBtn = this.container.querySelector('#tv-search-mode');
+    const clearBtn = this.container.querySelector('#tv-search-clear');
+    const searchInput = this.container.querySelector('#tv-search-input');
+
+    if (chipsWrap) {
+      chipsWrap.innerHTML = this.searchTerms
+        .map(
+          (term, idx) => `
+          <span class="search-term-chip chip-color-${idx % 5}">
+            <span class="search-term-text">${escapeHTML(term)}</span>
+            <button
+              type="button"
+              class="search-term-remove"
+              data-remove-term-idx="${idx}"
+              title="Xóa từ khóa '${escapeHTML(term)}'"
+              aria-label="Xóa từ khóa ${escapeHTML(term)}"
+            >×</button>
+          </span>
+        `
+        )
+        .join('');
+
+      chipsWrap.querySelectorAll('[data-remove-term-idx]').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const idx = parseInt(btn.dataset.removeTermIdx, 10);
+          if (!Number.isNaN(idx)) {
+            this.searchTerms.splice(idx, 1);
+            this.renderDynamic();
+            if (searchInput) searchInput.focus();
+          }
+        });
+      });
+    }
+
+    if (searchInput) {
+      searchInput.placeholder =
+        this.searchTerms.length > 0
+          ? 'Gõ thêm từ khóa...'
+          : 'Tìm từ (nhấn Space / Enter để tách nhiều từ khóa)...';
+    }
+
+    if (modeBtn) {
+      const hasMulti = activeTerms.length >= 2 || this.searchTerms.length >= 1;
+      modeBtn.style.display = hasMulti ? 'inline-flex' : 'none';
+      modeBtn.textContent = this.searchMode === 'or' ? 'OR' : 'AND';
+      modeBtn.classList.toggle('is-and', this.searchMode === 'and');
+      modeBtn.title =
+        this.searchMode === 'or'
+          ? 'Đang tìm kiểu HOẶC (OR): hiển thị thẻ chứa bất kỳ từ khóa nào — bấm để đổi sang VÀ (AND)'
+          : 'Đang tìm kiểu VÀ (AND): chỉ hiển thị thẻ chứa đồng thời TẤT CẢ từ khóa — bấm để đổi sang HOẶC (OR)';
+    }
+
+    if (clearBtn) {
+      const hasAnySearch = this.searchTerms.length > 0 || this.searchQuery.length > 0;
+      clearBtn.style.display = hasAnySearch ? 'inline-flex' : 'none';
+    }
+
+    // 2. Cập nhật thanh nút hành động
     const hasAnyDetails = (i) =>
       Boolean(
         i.extra ||
           i.synonyms ||
           i.antonyms ||
+          i.relatedGrammar ||
           (i.synonymIds && i.synonymIds.length > 0) ||
-          (i.antonymIds && i.antonymIds.length > 0)
+          (i.antonymIds && i.antonymIds.length > 0) ||
+          (i.relatedGrammarIds && i.relatedGrammarIds.length > 0)
       );
 
     const expandableItems = filtered.filter(hasAnyDetails);
@@ -604,11 +1203,75 @@ export const TuVungListModule = {
       expandableItems.length > 0 &&
       expandableItems.every((i) => this.expandedIds.has(i.id));
 
-    // Cách A: Chọn tất cả / Bỏ chọn chỉ tác động lên các từ đang hiển thị (filtered)
     const allVisibleSelected =
       filtered.length > 0 && filtered.every((i) => this.selectedIds.has(i.id));
 
-    const renderLinkChips = (ids = [], type) => {
+    const selectedKanjiCount = allItems.filter(
+      (i) =>
+        this.selectedIds.has(i.id) &&
+        (i.kanji || '').trim() &&
+        (i.reading || '').trim()
+    ).length;
+
+    const actionsEl = this.container.querySelector('#tv-toolbar-actions');
+    actionsEl.innerHTML = `
+      ${
+        filtered.length > 0
+          ? `
+        <button type="button" class="shell-secondary-btn" id="tv-select-all">
+          ${allVisibleSelected ? `☐ Bỏ chọn (${filtered.length})` : `☑️ Chọn tất cả (${filtered.length})`}
+        </button>
+      `
+          : ''
+      }
+      ${
+        selectedKanjiCount > 0
+          ? `
+        <button type="button" class="shell-secondary-btn" id="tv-practice-selected">
+          ⌨️ Luyện đọc (${selectedKanjiCount})
+        </button>
+      `
+          : ''
+      }
+      ${
+        this.selectedIds.size > 0
+          ? `
+        <button type="button" class="shell-danger-btn" id="tv-bulk-delete">
+          🗑️ Xóa (${this.selectedIds.size})
+        </button>
+      `
+          : ''
+      }
+      ${
+        expandableItems.length > 0
+          ? `
+        <button type="button" class="shell-secondary-btn" id="tv-toggle-all">
+          ${allExpanded ? '▴ Thu gọn' : '▾ Mở chi tiết'}
+        </button>
+      `
+          : ''
+      }
+      <button type="button" class="shell-secondary-btn" id="tv-import-btn">📥 Nhập file</button>
+      <button type="button" class="shell-secondary-btn" id="tv-export-btn">📤 Xuất file</button>
+      <button type="button" class="shell-action-btn" id="tv-add-btn">➕ Thêm từ vựng</button>
+    `;
+
+    // 3. Cập nhật dải lọc cấp độ
+    const legendEl = this.container.querySelector('#tv-level-legend');
+    legendEl.innerHTML = [
+      `<button type="button" class="level-filter-chip ${this.levelFilter === 'all' ? 'active' : ''}" data-lv-filter="all">Tất cả (${allItems.length})</button>`,
+      `<button type="button" class="level-filter-chip ${this.levelFilter === 'due' ? 'active' : ''}" data-lv-filter="due">🔥 Đến giờ ôn</button>`,
+      `<button type="button" class="level-filter-chip leech-chip ${this.levelFilter === 'leech' ? 'active' : ''}" data-lv-filter="leech">⚠️ Hay sai (${leechCount})</button>`,
+      ...LEVEL_CONFIG.map((c) => {
+        const count = allItems.filter((i) => clampLevel(i.level) === c.lv).length;
+        if (count === 0 && this.levelFilter !== String(c.lv)) return '';
+        const label = c.lv === 9 ? `Lv 9 ★ (${count})` : `Lv ${c.lv} (${count})`;
+        return `<button type="button" class="level-filter-chip ${this.levelFilter === String(c.lv) ? 'active' : ''}" data-lv-filter="${c.lv}">${label}</button>`;
+      })
+    ].join('');
+
+    // 4. Cập nhật danh sách thẻ
+    const renderVocabLinkChips = (ids = [], type) => {
       const linked = ids.map((id) => vocabMap.get(id)).filter(Boolean);
       if (linked.length === 0) return '';
       return `
@@ -616,7 +1279,7 @@ export const TuVungListModule = {
           ${linked
             .map(
               (target) => `
-            <button type="button" class="vocab-link-chip ${type}" data-qv-open-id="${target.id}" title="Bấm để xem nhanh từ này">
+            <button type="button" class="vocab-link-chip ${type}" data-qv-kind="vocab" data-qv-open-id="${target.id}" title="Bấm để xem nhanh từ này">
               <span>🔗 ${escapeHTML(target.kanji || target.reading)}</span>
               ${target.kanji && target.reading ? `<span class="chip-sub">(${escapeHTML(target.reading)})</span>` : ''}
             </button>
@@ -627,9 +1290,29 @@ export const TuVungListModule = {
       `;
     };
 
-    const cardsHtml =
+    const renderGrammarLinkChips = (ids = []) => {
+      const linked = ids.map((id) => grammarMap.get(id)).filter(Boolean);
+      if (linked.length === 0) return '';
+      return `
+        <div class="link-chip-row">
+          ${linked
+            .map(
+              (g) => `
+            <button type="button" class="vocab-link-chip gram" data-qv-kind="grammar" data-qv-open-id="${g.id}" title="Bấm để xem nhanh mẫu ngữ pháp này">
+              <span>📘 ${escapeHTML(g.pattern)}</span>
+              ${g.group ? `<span class="chip-sub">(${escapeHTML(g.group)})</span>` : ''}
+            </button>
+          `
+            )
+            .join('')}
+        </div>
+      `;
+    };
+
+    const listEl = this.container.querySelector('#tv-item-list');
+    listEl.innerHTML =
       filtered.length === 0
-        ? `<div class="shell-card empty-state">Chưa có từ vựng nào${allItems.length > 0 ? ' khớp bộ lọc hiện tại' : ''}. Hãy bấm <strong>➕ Thêm từ vựng</strong> hoặc <strong>📥 Nhập file</strong> nhé!</div>`
+        ? `<div class="shell-card empty-state">Chưa có từ vựng nào${allItems.length > 0 ? ' khớp từ khóa / bộ lọc hiện tại' : ''}. Hãy bấm <strong>➕ Thêm từ vựng</strong> hoặc <strong>📥 Nhập file</strong> nhé!</div>`
         : filtered
             .map((item) => {
               const hasSyn = Boolean(
@@ -638,10 +1321,16 @@ export const TuVungListModule = {
               const hasAnt = Boolean(
                 item.antonyms || (item.antonymIds && item.antonymIds.length > 0)
               );
+              const hasGram = Boolean(
+                item.relatedGrammar ||
+                  (item.relatedGrammarIds && item.relatedGrammarIds.length > 0)
+              );
+
               const tags = [];
-              if (item.extra) tags.push('💡 Mở rộng');
+              if (item.extra) tags.push('💡 Cụm từ');
               if (hasSyn) tags.push('≈ Đồng nghĩa');
               if (hasAnt) tags.push('⇄ Trái nghĩa');
+              if (hasGram) tags.push('📘 Ngữ pháp');
 
               const hasDetails = tags.length > 0;
               const isExpanded = this.expandedIds.has(item.id);
@@ -711,7 +1400,7 @@ export const TuVungListModule = {
                         item.extra
                           ? `
                         <div class="detail-box extra ${!hasSyn && !hasAnt ? 'full-span' : ''}">
-                          <div class="detail-title">💡 Mở rộng</div>
+                          <div class="detail-title">💡 Cụm từ</div>
                           <div class="multiline-text">${escapeHTML(item.extra)}</div>
                         </div>
                       `
@@ -722,7 +1411,7 @@ export const TuVungListModule = {
                           ? `
                         <div class="detail-box syn">
                           <div class="detail-title">≈ Đồng nghĩa</div>
-                          ${renderLinkChips(item.synonymIds, 'syn')}
+                          ${renderVocabLinkChips(item.synonymIds, 'syn')}
                           ${item.synonyms ? `<div class="multiline-text">${escapeHTML(item.synonyms)}</div>` : ''}
                         </div>
                       `
@@ -733,8 +1422,19 @@ export const TuVungListModule = {
                           ? `
                         <div class="detail-box ant">
                           <div class="detail-title">⇄ Trái nghĩa</div>
-                          ${renderLinkChips(item.antonymIds, 'ant')}
+                          ${renderVocabLinkChips(item.antonymIds, 'ant')}
                           ${item.antonyms ? `<div class="multiline-text">${escapeHTML(item.antonyms)}</div>` : ''}
+                        </div>
+                      `
+                          : ''
+                      }
+                      ${
+                        hasGram
+                          ? `
+                        <div class="detail-box gram full-span">
+                          <div class="detail-title">📘 Ngữ pháp liên quan</div>
+                          ${renderGrammarLinkChips(item.relatedGrammarIds)}
+                          ${item.relatedGrammar ? `<div class="multiline-text">${escapeHTML(item.relatedGrammar)}</div>` : ''}
                         </div>
                       `
                           : ''
@@ -748,105 +1448,15 @@ export const TuVungListModule = {
             })
             .join('');
 
-    const filterChipsHtml = [
-      `<button type="button" class="level-filter-chip ${this.levelFilter === 'all' ? 'active' : ''}" data-lv-filter="all">Tất cả (${allItems.length})</button>`,
-      `<button type="button" class="level-filter-chip ${this.levelFilter === 'due' ? 'active' : ''}" data-lv-filter="due">🔥 Đến giờ ôn</button>`,
-      `<button type="button" class="level-filter-chip leech-chip ${this.levelFilter === 'leech' ? 'active' : ''}" data-lv-filter="leech">⚠️ Hay sai (${leechCount})</button>`,
-      ...LEVEL_CONFIG.map((c) => {
-        const count = allItems.filter((i) => clampLevel(i.level) === c.lv).length;
-        if (count === 0 && this.levelFilter !== String(c.lv)) return '';
-        const label = c.lv === 9 ? `Lv 9 ★ (${count})` : `Lv ${c.lv} (${count})`;
-        return `<button type="button" class="level-filter-chip ${this.levelFilter === String(c.lv) ? 'active' : ''}" data-lv-filter="${c.lv}">${label}</button>`;
-      })
-    ].join('');
-
-    const selectedKanjiCount = allItems.filter(
-      (i) =>
-        this.selectedIds.has(i.id) &&
-        (i.kanji || '').trim() &&
-        (i.reading || '').trim()
-    ).length;
-
-    this.container.innerHTML = `
-      <div id="view-tuvung-list">
-        <div class="list-toolbar">
-          <div class="list-search-wrap">
-            <span class="list-search-icon">🔍</span>
-            <input
-              type="text"
-              class="list-search-input"
-              id="tv-search-input"
-              placeholder="Tìm theo Kanji, cách đọc, nghĩa, đồng nghĩa..."
-              value="${escapeHTML(this.searchQuery)}"
-            >
-          </div>
-          <div class="list-toolbar-actions">
-            ${
-              filtered.length > 0
-                ? `
-              <button type="button" class="shell-secondary-btn" id="tv-select-all">
-                ${allVisibleSelected ? `☐ Bỏ chọn (${filtered.length})` : `☑️ Chọn tất cả (${filtered.length})`}
-              </button>
-            `
-                : ''
-            }
-            ${
-              selectedKanjiCount > 0
-                ? `
-              <button type="button" class="shell-secondary-btn" id="tv-practice-selected">
-                ⌨️ Luyện đọc (${selectedKanjiCount})
-              </button>
-            `
-                : ''
-            }
-            ${
-              this.selectedIds.size > 0
-                ? `
-              <button type="button" class="shell-danger-btn" id="tv-bulk-delete">
-                🗑️ Xóa (${this.selectedIds.size})
-              </button>
-            `
-                : ''
-            }
-            ${
-              expandableItems.length > 0
-                ? `
-              <button type="button" class="shell-secondary-btn" id="tv-toggle-all">
-                ${allExpanded ? '▴ Thu gọn' : '▾ Mở chi tiết'}
-              </button>
-            `
-                : ''
-            }
-            <button type="button" class="shell-secondary-btn" id="tv-import-btn">📥 Nhập file</button>
-            <button type="button" class="shell-secondary-btn" id="tv-export-btn">📤 Xuất file</button>
-            <button type="button" class="shell-action-btn" id="tv-add-btn">➕ Thêm từ vựng</button>
-          </div>
-        </div>
-
-        <div class="level-legend">${filterChipsHtml}</div>
-        <div class="item-list">${cardsHtml}</div>
-      </div>
-    `;
-
-    // --- Gắn sự kiện tương tác ---
-    const searchInput = this.container.querySelector('#tv-search-input');
-    searchInput.addEventListener('input', (e) => {
-      this.searchQuery = e.target.value;
-      const pos = e.target.selectionStart;
-      this.render();
-      const newInput = this.container.querySelector('#tv-search-input');
-      newInput.focus();
-      newInput.setSelectionRange(pos, pos);
-    });
-
-    this.container.querySelectorAll('[data-lv-filter]').forEach((btn) => {
+    // --- Gắn sự kiện cho vùng động ---
+    legendEl.querySelectorAll('[data-lv-filter]').forEach((btn) => {
       btn.addEventListener('click', () => {
         this.levelFilter = btn.dataset.lvFilter;
-        this.render();
+        this.renderDynamic();
       });
     });
 
-    const selectAllBtn = this.container.querySelector('#tv-select-all');
+    const selectAllBtn = actionsEl.querySelector('#tv-select-all');
     if (selectAllBtn) {
       selectAllBtn.addEventListener('click', () => {
         if (allVisibleSelected) {
@@ -854,23 +1464,23 @@ export const TuVungListModule = {
         } else {
           filtered.forEach((i) => this.selectedIds.add(i.id));
         }
-        this.render();
+        this.renderDynamic();
       });
     }
 
-    this.container.querySelector('#tv-import-btn').addEventListener('click', () => {
-      VocabIO.openImportModal(() => this.render());
+    actionsEl.querySelector('#tv-import-btn').addEventListener('click', () => {
+      VocabIO.openImportModal(() => this.renderDynamic());
     });
 
-    this.container.querySelector('#tv-export-btn').addEventListener('click', () => {
+    actionsEl.querySelector('#tv-export-btn').addEventListener('click', () => {
       VocabIO.openExportModal(this.selectedIds);
     });
 
-    this.container.querySelector('#tv-add-btn').addEventListener('click', () => {
+    actionsEl.querySelector('#tv-add-btn').addEventListener('click', () => {
       this.openFormModal(null);
     });
 
-    const practiceSelectedBtn = this.container.querySelector('#tv-practice-selected');
+    const practiceSelectedBtn = actionsEl.querySelector('#tv-practice-selected');
     if (practiceSelectedBtn) {
       practiceSelectedBtn.addEventListener('click', () => {
         const chosen = getVocabList().filter(
@@ -887,16 +1497,16 @@ export const TuVungListModule = {
       });
     }
 
-    const toggleAllBtn = this.container.querySelector('#tv-toggle-all');
+    const toggleAllBtn = actionsEl.querySelector('#tv-toggle-all');
     if (toggleAllBtn) {
       toggleAllBtn.addEventListener('click', () => {
         if (allExpanded) expandableItems.forEach((i) => this.expandedIds.delete(i.id));
         else expandableItems.forEach((i) => this.expandedIds.add(i.id));
-        this.render();
+        this.renderDynamic();
       });
     }
 
-    const bulkBtn = this.container.querySelector('#tv-bulk-delete');
+    const bulkBtn = actionsEl.querySelector('#tv-bulk-delete');
     if (bulkBtn) {
       bulkBtn.addEventListener('click', () => {
         openConfirmModal(
@@ -908,37 +1518,41 @@ export const TuVungListModule = {
             this.selectedIds.clear();
             saveVocabList(remain);
             showToast('Đã xóa các từ vựng đã chọn!');
-            this.render();
+            this.renderDynamic();
           }
         );
       });
     }
 
-    this.container.querySelectorAll('[data-check-id]').forEach((cb) => {
+    listEl.querySelectorAll('[data-check-id]').forEach((cb) => {
       cb.addEventListener('change', () => {
         const id = cb.dataset.checkId;
         if (cb.checked) this.selectedIds.add(id);
         else this.selectedIds.delete(id);
-        this.render();
+        this.renderDynamic();
       });
     });
 
-    this.container.querySelectorAll('[data-expand-id]').forEach((btn) => {
+    listEl.querySelectorAll('[data-expand-id]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const id = btn.dataset.expandId;
         if (this.expandedIds.has(id)) this.expandedIds.delete(id);
         else this.expandedIds.add(id);
-        this.render();
+        this.renderDynamic();
       });
     });
 
-    this.container.querySelectorAll('[data-qv-open-id]').forEach((btn) => {
+    listEl.querySelectorAll('[data-qv-open-id]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        this.openQuickView(btn.dataset.qvOpenId, false);
+        this.openQuickView(
+          btn.dataset.qvOpenId,
+          false,
+          btn.dataset.qvKind || 'vocab'
+        );
       });
     });
 
-    this.container.querySelectorAll('[data-quick-lv-id]').forEach((btn) => {
+    listEl.querySelectorAll('[data-quick-lv-id]').forEach((btn) => {
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
         const id = btn.dataset.quickLvId;
@@ -960,19 +1574,19 @@ export const TuVungListModule = {
           const name = latestList[idx].kanji || latestList[idx].reading;
           const lvLabel = newLv === 9 ? 'Lv 9 ★ (Đã thuộc)' : `Lv ${newLv}`;
           showToast(`✨ Đã đổi "${name}" sang ${lvLabel}`);
-          this.render();
+          this.renderDynamic();
         });
       });
     });
 
-    this.container.querySelectorAll('[data-edit-id]').forEach((btn) => {
+    listEl.querySelectorAll('[data-edit-id]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const found = getVocabList().find((x) => x.id === btn.dataset.editId);
         if (found) this.openFormModal(found);
       });
     });
 
-    this.container.querySelectorAll('[data-delete-id]').forEach((btn) => {
+    listEl.querySelectorAll('[data-delete-id]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const id = btn.dataset.deleteId;
         const found = getVocabList().find((x) => x.id === id);
@@ -984,7 +1598,7 @@ export const TuVungListModule = {
           this.expandedIds.delete(id);
           saveVocabList(remain);
           showToast(`Đã xóa từ "${name}"`);
-          this.render();
+          this.renderDynamic();
         });
       });
     });

@@ -910,7 +910,7 @@ export const TuVungReviewModule = {
           ? `
                 <div class="leech-alert-box">
                   <strong>⚠️ Từ này đã rơi vào nhóm Hay sai (≥ ${LEECH_THRESHOLD} lần)!</strong>
-                  ${round.feedback.item.extra ? `<div class="multiline-text" style="margin-top: 4px;">💡 ${escapeHTML(round.feedback.item.extra)}</div>` : ''}
+                  ${round.feedback.item.extra ? `<div class="multiline-text" style="margin-top: 4px;"><strong>💡 Cụm từ:</strong> ${escapeHTML(round.feedback.item.extra)}</div>` : ''}
                 </div>
               `
           : ''

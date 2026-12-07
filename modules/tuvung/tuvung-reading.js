@@ -395,7 +395,7 @@ export const TuVungReadingModule = {
                 <div class="leech-alert-box">
                   <strong>⚠️ Từ này đã bị sai ${latestItem.wrongCount} lần!</strong>
                   Gợi ý: Hãy đọc to cách đọc 3 lần hoặc thêm một mẹo nhớ riêng vào phần <em>Mở rộng</em>.
-                  ${latestItem.extra ? `<div class="multiline-text" style="margin-top: 6px;">💡 <strong>Mở rộng:</strong> ${escapeHTML(latestItem.extra)}</div>` : ''}
+                  ${latestItem.extra ? `<div class="multiline-text" style="margin-top: 6px;">💡 <strong>Cụm từ:</strong> ${escapeHTML(latestItem.extra)}</div>` : ''}
                   ${latestItem.synonyms ? `<div class="multiline-text" style="margin-top: 4px;">≈ <strong>Đồng nghĩa:</strong> ${escapeHTML(latestItem.synonyms)}</div>` : ''}
                 </div>
               ` : ''}

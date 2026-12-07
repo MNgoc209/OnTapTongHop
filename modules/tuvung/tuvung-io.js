@@ -12,7 +12,9 @@ import {
 import { getVocabList, saveVocabList } from './tuvung-data.js';
 
 /**
- * Quy chuẩn 7 cột tinh gọn cho file Excel / CSV Từ vựng (thứ tự 0 -> 6)
+ * Quy chuẩn 8 cột cho file Excel / CSV Từ vựng (thứ tự 0 -> 7):
+ * Kanji · CachDoc · LoaiTu · YNghia · CumTu · DongNghia · TraiNghia · NguPhapLienQuan
+ * (Vẫn tương thích 100% với file 7 cột cũ dùng tên cột MoRong hoặc không có tiêu đề)
  */
 export const VOCAB_COLUMNS = [
   {
@@ -41,9 +43,9 @@ export const VOCAB_COLUMNS = [
   },
   {
     key: 'extra',
-    header: 'MoRong',
-    aliases: ['morong', 'extra', 'ghichu', 'note', 'vidu', 'example'],
-    jpAliases: ['例文', '備考', 'メモ']
+    header: 'CumTu',
+    aliases: ['cumtu', 'morong', 'extra', 'ghichu', 'note', 'vidu', 'example', 'collocation'],
+    jpAliases: ['連語', 'コロケーション', '例文', '備考', 'メモ']
   },
   {
     key: 'synonyms',
@@ -56,6 +58,12 @@ export const VOCAB_COLUMNS = [
     header: 'TraiNghia',
     aliases: ['trainghia', 'antonyms', 'antonym', 'tutrainghia'],
     jpAliases: ['対義語', '反意語']
+  },
+  {
+    key: 'relatedGrammar',
+    header: 'NguPhapLienQuan',
+    aliases: ['nguphaplienquan', 'nguphap', 'relatedgrammar', 'grammar', 'lienquannguphap'],
+    jpAliases: ['関連文法', '文法']
   }
 ];
 
@@ -176,8 +184,11 @@ export const VocabIO = {
       if (min > 0) score += 1000;
       if (min === max && min > 0) score += 500;
       else score -= (max - min) * 40;
-      if (min >= 2 && max <= 12) score += 200;
-      if (Math.round(avg) === VOCAB_COLUMNS.length - 1) score += 150;
+      if (min >= 2 && max <= 14) score += 200;
+      const rounded = Math.round(avg);
+      if (rounded === VOCAB_COLUMNS.length - 1 || rounded === VOCAB_COLUMNS.length - 2) {
+        score += 150;
+      }
       score += avg;
 
       if (score > bestScore) {
@@ -313,9 +324,10 @@ export const VocabIO = {
       CachDoc: item.reading || '',
       LoaiTu: item.pos || '',
       YNghia: item.meaning || '',
-      MoRong: item.extra || '',
+      CumTu: item.extra || '',
       DongNghia: item.synonyms || '',
-      TraiNghia: item.antonyms || ''
+      TraiNghia: item.antonyms || '',
+      NguPhapLienQuan: item.relatedGrammar || ''
     }));
   },
 
@@ -357,7 +369,8 @@ export const VocabIO = {
       { wch: 34 },
       { wch: 30 },
       { wch: 24 },
-      { wch: 24 }
+      { wch: 24 },
+      { wch: 28 }
     ];
     const wb = window.XLSX.utils.book_new();
     window.XLSX.utils.book_append_sheet(wb, ws, 'TuVung');
@@ -387,7 +400,8 @@ export const VocabIO = {
         meaning: 'Thử thách, thách thức',
         extra: '新しいことに挑戦する (thử thách điều mới mẻ)',
         synonyms: 'チャレンジ',
-        antonyms: '諦め (あきらめ) - từ bỏ'
+        antonyms: '諦め (あきらめ) - từ bỏ',
+        relatedGrammar: '～に挑む / ～てみる'
       },
       {
         kanji: '',
@@ -396,7 +410,8 @@ export const VocabIO = {
         meaning: 'Lơ đễnh, vô ý, quên khuấy đi',
         extra: 'うっかり忘れる (lỡ quên mất)',
         synonyms: 'つい',
-        antonyms: 'しっかり - cẩn thận, chắc chắn'
+        antonyms: 'しっかり - cẩn thận, chắc chắn',
+        relatedGrammar: 'V-てしまう (lỡ làm mất rồi)'
       }
     ];
   },
@@ -445,10 +460,8 @@ export const VocabIO = {
 
   /**
    * Mở hộp thoại Nhập file (.xlsx / .xls / .csv / .json)
-   * Quy tắc sắp xếp:
-   * - Excel / CSV: File có a, b, c, d -> web đảo ngược đưa mới nhất lên đầu: d, c, b, a;
-   *   các từ không có trong file (e) bị đẩy xuống cuối.
-   * - JSON Backup: Giữ nguyên thứ tự lưu trữ như trong tệp.
+   * - Excel / CSV: đảo ngược dòng cuối file (mới nhất) lên đầu (d, c, b, a -> e); từ mới hẹn Lv 0 (5 phút).
+   * - JSON Backup: giữ nguyên thứ tự lưu trữ trong tệp.
    */
   openImportModal(onSuccess) {
     let parsedState = null;
@@ -457,9 +470,9 @@ export const VocabIO = {
       title: '📥 Nhập file Từ vựng (.xlsx / .csv / .json)',
       bodyHtml: `
         <div class="io-template-bar">
-          <div>
-            <strong>📋 7 cột chuẩn:</strong>
-            <span style="color: var(--shell-text-muted);">Kanji · CachDoc · LoaiTu · YNghia · MoRong · DongNghia · TraiNghia</span>
+          <div style="line-height: 1.45;">
+            <strong>📋 8 cột chuẩn:</strong>
+            <span style="color: var(--shell-text-muted);">Kanji · CachDoc · LoaiTu · YNghia · CumTu · DongNghia · TraiNghia · NguPhapLienQuan</span>
           </div>
           <div style="display: flex; gap: 6px; flex-wrap: wrap;">
             <button type="button" class="shell-secondary-btn" id="io-dl-tpl-xlsx" style="padding: 5px 10px; font-size: 0.78rem;">📄 Mẫu Excel</button>
@@ -471,7 +484,7 @@ export const VocabIO = {
           <input type="file" id="io-file-input" accept=".xlsx,.xls,.csv,.json" style="display: none;">
           <div class="io-dropzone-icon">📂</div>
           <div class="io-dropzone-title" id="io-dropzone-title">Bấm chọn tệp hoặc kéo thả file vào đây</div>
-          <div class="io-dropzone-sub">Hỗ trợ Excel (.xlsx, .xls), CSV UTF-8 (.csv có/không tiêu đề) &amp; Backup (.json) · Dòng cuối file (mới nhất) sẽ lên đầu</div>
+          <div class="io-dropzone-sub">Hỗ trợ Excel (.xlsx, .xls), CSV UTF-8 (7 hoặc 8 cột, có/không tiêu đề) &amp; Backup (.json)</div>
         </div>
 
         <div class="form-field">
@@ -500,12 +513,12 @@ export const VocabIO = {
         const confirmBtn = footerEl.querySelector('#io-confirm-import');
 
         bodyEl.querySelector('#io-dl-tpl-xlsx').addEventListener('click', () => {
-          this.exportExcel(this.getSampleRows(), 'Mau_Nhap_TuVung_7Cot.xlsx');
+          this.exportExcel(this.getSampleRows(), 'Mau_Nhap_TuVung_8Cot.xlsx');
           showToast('Đã tải xuống file mẫu Excel (.xlsx)!');
         });
 
         bodyEl.querySelector('#io-dl-tpl-csv').addEventListener('click', () => {
-          this.exportCSV(this.getSampleRows(), 'Mau_Nhap_TuVung_7Cot.csv');
+          this.exportCSV(this.getSampleRows(), 'Mau_Nhap_TuVung_8Cot.csv');
           showToast('Đã tải xuống file mẫu CSV (.csv)!');
         });
 
@@ -535,7 +548,6 @@ export const VocabIO = {
           });
 
           const newCount = validRows.length - duplicateCount;
-          // Excel/CSV: đảo ngược để hiển thị đúng 5 từ sẽ đứng đầu danh sách sau khi nhập
           const displayRows = parsedState.isJsonBackup
             ? validRows
             : [...validRows].reverse();
@@ -557,7 +569,7 @@ export const VocabIO = {
               <span class="io-stat-pill ok">✅ Hợp lệ: ${validRows.length}</span>
               ${duplicateCount > 0 ? `<span class="io-stat-pill dup">⚠️ Trùng trong kho: ${duplicateCount}</span>` : ''}
               ${invalidCount > 0 ? `<span class="io-stat-pill err">✕ Thiếu từ/nghĩa: ${invalidCount}</span>` : ''}
-              ${!parsedState.isJsonBackup && !parsedState.hasHeader && validRows.length > 0 ? `<span class="io-stat-pill">📋 Không tiêu đề · Tự khớp 7 cột</span>` : ''}
+              ${!parsedState.isJsonBackup && !parsedState.hasHeader && validRows.length > 0 ? `<span class="io-stat-pill">📋 Không tiêu đề · Tự khớp 8 cột</span>` : ''}
               ${parsedState.isJsonBackup ? `<span class="io-stat-pill">💾 Khôi phục JSON Backup</span>` : ''}
             </div>
 
@@ -674,10 +686,7 @@ export const VocabIO = {
           const keyToOldItem = new Map(list.map((item) => [this.makeDuplicateKey(item), item]));
           const idToOldItem = new Map(list.map((item) => [item.id, item]));
           const usedIds = new Set(list.map((item) => item.id));
-          const now = Date.now();
 
-          // Excel / CSV: đảo ngược để dòng cuối file (mới nhất: d) lên đầu -> d, c, b, a
-          // JSON Backup: giữ nguyên thứ tự hiện có trong file
           const rowsToProcess = parsedState.isJsonBackup
             ? parsedState.validRows
             : [...parsedState.validRows].reverse();
@@ -699,10 +708,14 @@ export const VocabIO = {
             extra: (r.extra || '').trim(),
             synonyms: (r.synonyms || '').trim(),
             antonyms: (r.antonyms || '').trim(),
+            relatedGrammar: (r.relatedGrammar || '').trim(),
             ...(parsedState.isJsonBackup
               ? {
                   synonymIds: Array.isArray(r.synonymIds) ? r.synonymIds : old.synonymIds,
                   antonymIds: Array.isArray(r.antonymIds) ? r.antonymIds : old.antonymIds,
+                  relatedGrammarIds: Array.isArray(r.relatedGrammarIds)
+                    ? r.relatedGrammarIds
+                    : old.relatedGrammarIds,
                   level: clampLevel(r.level ?? old.level),
                   nextReviewAt:
                     r.nextReviewAt !== undefined ? r.nextReviewAt : old.nextReviewAt,
@@ -736,6 +749,10 @@ export const VocabIO = {
                 synonymIds: Array.isArray(r.synonymIds) ? r.synonymIds : [],
                 antonyms: (r.antonyms || '').trim(),
                 antonymIds: Array.isArray(r.antonymIds) ? r.antonymIds : [],
+                relatedGrammar: (r.relatedGrammar || '').trim(),
+                relatedGrammarIds: Array.isArray(r.relatedGrammarIds)
+                  ? r.relatedGrammarIds
+                  : [],
                 level: lv,
                 nextReviewAt:
                   r.nextReviewAt !== undefined ? r.nextReviewAt : calcNextReviewAt(lv),
@@ -755,6 +772,8 @@ export const VocabIO = {
               synonymIds: [],
               antonyms: (r.antonyms || '').trim(),
               antonymIds: [],
+              relatedGrammar: (r.relatedGrammar || '').trim(),
+              relatedGrammarIds: [],
               level: 0,
               nextReviewAt: calcNextReviewAt(0),
               correctCount: 0,
@@ -771,9 +790,6 @@ export const VocabIO = {
                   (parsedState.isJsonBackup && r.id ? idToOldItem.get(r.id) : null);
 
             if (matchedOld) {
-              // Nếu cùng 1 từ bị lặp trong chính file nhập:
-              // - Với Excel/CSV đã duyệt từ cuối file lên -> dòng mới nhất đã được đặt trước, bỏ qua bản cũ hơn
-              // - Với JSON Backup duyệt xuôi -> cho phép bản sau cập nhật nếu chọn chế độ update
               if (placedOldIds.has(matchedOld.id)) {
                 if (dupMode === 'update' && parsedState.isJsonBackup) {
                   const idxInOrdered = placedIndexById.get(matchedOld.id);
@@ -811,7 +827,6 @@ export const VocabIO = {
             added++;
           });
 
-          // Các từ KHÔNG có trong file bị đẩy xuống cuối (giữ nguyên thứ tự hiện có của chúng)
           const remainingOld = list.filter((item) => !placedOldIds.has(item.id));
           const finalList = [...importedOrdered, ...remainingOld];
 
@@ -833,7 +848,7 @@ export const VocabIO = {
   },
 
   /**
-   * Mở hộp thoại Xuất file (.xlsx / .csv / .json) — giữ nguyên định dạng lưu trữ hiện tại
+   * Mở hộp thoại Xuất file (.xlsx / .csv / .json) — chuẩn 8 cột mới (CumTu + NguPhapLienQuan)
    */
   openExportModal(selectedIds = new Set()) {
     const allItems = getVocabList();
@@ -867,8 +882,8 @@ export const VocabIO = {
         <div class="io-export-grid">
           <button type="button" class="io-export-card" id="io-exp-xlsx">
             <div>
-              <div class="io-export-card-title">📊 Xuất Excel chuẩn 7 cột (.xlsx)</div>
-              <div class="io-export-card-desc">Gồm: Kanji, CachDoc, LoaiTu, YNghia, MoRong, DongNghia, TraiNghia — mở chỉnh sửa ngay trên Excel / Google Sheets.</div>
+              <div class="io-export-card-title">📊 Xuất Excel chuẩn 8 cột (.xlsx)</div>
+              <div class="io-export-card-desc">Gồm: Kanji, CachDoc, LoaiTu, YNghia, CumTu, DongNghia, TraiNghia, NguPhapLienQuan — mở chỉnh sửa ngay trên Excel / Google Sheets.</div>
             </div>
             <span class="io-export-badge">.XLSX</span>
           </button>
@@ -876,7 +891,7 @@ export const VocabIO = {
           <button type="button" class="io-export-card" id="io-exp-csv">
             <div>
               <div class="io-export-card-title">📄 Xuất bảng tính CSV (.csv UTF-8)</div>
-              <div class="io-export-card-desc">Đúng 7 cột chuẩn, đã kèm mã UTF-8 BOM giúp mở trên Excel không bị lỗi font tiếng Nhật &amp; tiếng Việt.</div>
+              <div class="io-export-card-desc">Đúng 8 cột chuẩn kèm UTF-8 BOM giúp mở trên Excel không bị lỗi font tiếng Nhật &amp; tiếng Việt.</div>
             </div>
             <span class="io-export-badge">.CSV</span>
           </button>
@@ -884,7 +899,7 @@ export const VocabIO = {
           <button type="button" class="io-export-card" id="io-exp-json">
             <div>
               <div class="io-export-card-title">💾 Sao lưu toàn bộ dữ liệu (.json)</div>
-              <div class="io-export-card-desc">Giữ nguyên 100% cấp độ Lv, lịch hẹn SRS, số lần sai và toàn bộ chip liên kết 🔗 để chuyển máy hoặc khôi phục.</div>
+              <div class="io-export-card-desc">Giữ nguyên 100% cấp độ Lv, lịch hẹn SRS, số lần sai và toàn bộ chip liên kết 🔗 (Đồng/Trái nghĩa &amp; Ngữ pháp liên quan).</div>
             </div>
             <span class="io-export-badge">.JSON</span>
           </button>

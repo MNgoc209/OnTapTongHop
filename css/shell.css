@@ -3369,3 +3369,319 @@ select optgroup,
         grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
     }
 }
+
+/* ==========================================================
+   16. THANH TÌM KIẾM MULTI-CHIP (5 MÀU PASTEL) + CLEAR NHANH
+       & MỤC NGỮ PHÁP LIÊN QUAN TRÊN THẺ TỪ VỰNG
+   ========================================================== */
+:root {
+    /* Hộp & chip 📘 Ngữ pháp liên quan (Xanh trời pastel — Sáng) */
+    --detail-gram-bg: #edf5ff;
+    --detail-gram-border: #b6d4fc;
+    --link-gram-bg: #e0efff;
+    --link-gram-border: #9bc3fa;
+    --link-gram-text: #1e52a0;
+
+    /* 5 màu pastel riêng biệt cho từng từ khóa tìm kiếm (Sáng) */
+    --sc0-bg: #fde7f0;
+    --sc0-bd: #f5b6cf;
+    --sc0-tx: #a3335d;
+
+    --sc1-bg: #e6f2ff;
+    --sc1-bd: #a8ccf8;
+    --sc1-tx: #2059a8;
+
+    --sc2-bg: #e5f7ec;
+    --sc2-bd: #a3dfb9;
+    --sc2-tx: #196e43;
+
+    --sc3-bg: #fff1df;
+    --sc3-bd: #f8cc96;
+    --sc3-tx: #a85513;
+
+    --sc4-bg: #f0e8ff;
+    --sc4-bd: #cbb6f7;
+    --sc4-tx: #5e36a8;
+}
+
+[data-theme="dark"] {
+    /* Hộp & chip 📘 Ngữ pháp liên quan (Tối) */
+    --detail-gram-bg: rgba(130, 180, 255, 0.13);
+    --detail-gram-border: rgba(165, 201, 255, 0.34);
+    --link-gram-bg: rgba(130, 180, 255, 0.18);
+    --link-gram-border: rgba(165, 201, 255, 0.42);
+    --link-gram-text: #bdd9ff;
+
+    /* 5 màu pastel dịu nổi bật trên nền tối */
+    --sc0-bg: rgba(244, 162, 192, 0.20);
+    --sc0-bd: rgba(248, 184, 208, 0.44);
+    --sc0-tx: #ffc4da;
+
+    --sc1-bg: rgba(140, 190, 255, 0.20);
+    --sc1-bd: rgba(166, 206, 255, 0.44);
+    --sc1-tx: #c2ddff;
+
+    --sc2-bg: rgba(136, 224, 176, 0.19);
+    --sc2-bd: rgba(162, 234, 196, 0.42);
+    --sc2-tx: #b4f3d1;
+
+    --sc3-bg: rgba(252, 198, 134, 0.20);
+    --sc3-bd: rgba(254, 212, 158, 0.44);
+    --sc3-tx: #ffdcad;
+
+    --sc4-bg: rgba(199, 179, 245, 0.22);
+    --sc4-bd: rgba(214, 196, 255, 0.46);
+    --sc4-tx: #e6d8ff;
+}
+
+[data-palette="rainbow"] {
+    --detail-gram-bg: var(--rb-sky-bg);
+    --detail-gram-border: var(--rb-sky);
+}
+
+[data-palette="rainbow"][data-theme="dark"] {
+    --detail-gram-bg: var(--rb-sky-bg);
+    --detail-gram-border: rgba(166, 200, 245, 0.36);
+}
+
+/* --- Hộp chi tiết, chip & khung chọn Ngữ pháp liên quan --- */
+.detail-box.gram {
+    background-color: var(--detail-gram-bg);
+    border-color: var(--detail-gram-border);
+}
+
+.vocab-link-chip.gram {
+    background-color: var(--link-gram-bg);
+    border-color: var(--link-gram-border);
+    color: var(--link-gram-text);
+}
+
+.link-picker-box.gram {
+    border-color: var(--detail-gram-border);
+}
+
+/* --- Thanh tìm kiếm Multi-chip + Clear nhanh + OR/AND --- */
+.multi-search-box {
+    flex: 1 1 280px;
+    min-width: 240px;
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 8px 5px 12px;
+    border: 1.5px solid var(--shell-border);
+    border-radius: 13px;
+    background-color: var(--shell-surface);
+    box-shadow: var(--shell-card-glow);
+    cursor: text;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.multi-search-box:focus-within {
+    border-color: var(--shell-accent-strong);
+    box-shadow: 0 0 0 3px var(--shell-focus-ring), var(--shell-card-glow);
+}
+
+.multi-search-icon {
+    font-size: 0.95rem;
+    opacity: 0.65;
+    flex-shrink: 0;
+    user-select: none;
+}
+
+.multi-search-field {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+
+.multi-search-chips {
+    display: contents;
+}
+
+.multi-search-input {
+    flex: 1 1 120px;
+    min-width: 96px;
+    border: none;
+    background: transparent;
+    color: var(--shell-text);
+    font-family: inherit;
+    font-size: 0.92rem;
+    font-weight: 500;
+    padding: 4px 2px;
+    outline: none;
+}
+
+.multi-search-input::placeholder {
+    color: var(--shell-text-muted);
+    opacity: 0.78;
+}
+
+/* Chip từng từ khóa tìm kiếm (mỗi từ một màu pastel riêng + icon × xóa riêng) */
+.search-term-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    max-width: 100%;
+    padding: 3px 5px 3px 10px;
+    border-radius: 999px;
+    border: 1px solid transparent;
+    font-size: 0.81rem;
+    font-weight: 700;
+    line-height: 1.25;
+    animation: searchChipPop 0.16s ease;
+}
+
+@keyframes searchChipPop {
+    from {
+        opacity: 0;
+        transform: scale(0.9);
+    }
+
+    to {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+.search-term-chip.chip-color-0 {
+    background-color: var(--sc0-bg);
+    border-color: var(--sc0-bd);
+    color: var(--sc0-tx);
+}
+
+.search-term-chip.chip-color-1 {
+    background-color: var(--sc1-bg);
+    border-color: var(--sc1-bd);
+    color: var(--sc1-tx);
+}
+
+.search-term-chip.chip-color-2 {
+    background-color: var(--sc2-bg);
+    border-color: var(--sc2-bd);
+    color: var(--sc2-tx);
+}
+
+.search-term-chip.chip-color-3 {
+    background-color: var(--sc3-bg);
+    border-color: var(--sc3-bd);
+    color: var(--sc3-tx);
+}
+
+.search-term-chip.chip-color-4 {
+    background-color: var(--sc4-bg);
+    border-color: var(--sc4-bd);
+    color: var(--sc4-tx);
+}
+
+.search-term-text {
+    max-width: 180px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.search-term-remove {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    border-radius: 999px;
+    border: none;
+    background: rgba(0, 0, 0, 0.10);
+    color: inherit;
+    font-family: inherit;
+    font-size: 0.85rem;
+    font-weight: 800;
+    line-height: 1;
+    cursor: pointer;
+    padding: 0;
+    flex-shrink: 0;
+    transition: background-color 0.15s ease, transform 0.14s ease;
+}
+
+.search-term-remove:hover {
+    background: rgba(0, 0, 0, 0.22);
+    transform: scale(1.08);
+}
+
+[data-theme="dark"] .search-term-remove {
+    background: rgba(255, 255, 255, 0.14);
+}
+
+[data-theme="dark"] .search-term-remove:hover {
+    background: rgba(255, 255, 255, 0.28);
+}
+
+/* Nhóm nút bên phải thanh tìm kiếm (OR/AND & Clear nhanh ✕) */
+.multi-search-controls {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+}
+
+.multi-search-mode-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 26px;
+    padding: 0 9px;
+    border-radius: 999px;
+    border: 1px solid var(--shell-border);
+    background: var(--shell-bg);
+    color: var(--shell-text-muted);
+    font-family: inherit;
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.03em;
+    cursor: pointer;
+    transition: all 0.16s ease;
+}
+
+.multi-search-mode-btn:hover {
+    border-color: var(--shell-accent-strong);
+    color: var(--shell-text);
+}
+
+.multi-search-mode-btn.is-and {
+    background: var(--shell-primary);
+    border-color: transparent;
+    color: var(--shell-primary-text);
+    box-shadow: 0 2px 8px var(--shell-focus-ring);
+}
+
+.multi-search-clear-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 999px;
+    border: 1px solid transparent;
+    background: var(--shell-bg);
+    color: var(--shell-text-muted);
+    font-family: inherit;
+    font-size: 0.78rem;
+    font-weight: 800;
+    cursor: pointer;
+    padding: 0;
+    transition: all 0.16s ease;
+}
+
+.multi-search-clear-btn:hover {
+    background: var(--shell-danger-bg);
+    border-color: var(--shell-danger);
+    color: var(--shell-danger);
+}
+
+@media (max-width: 768px) {
+    .multi-search-box {
+        width: 100%;
+        min-width: 0;
+    }
+}
