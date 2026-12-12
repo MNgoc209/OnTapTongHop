@@ -22,7 +22,9 @@ import {
 import {
   getGrammarList,
   saveGrammarList,
-  syncGrammarBidirectionalLinks
+  syncGrammarBidirectionalLinks,
+  stripFurigana,
+  renderGrammarMarkdown
 } from './nguphap-data.js';
 import { GrammarIO } from './nguphap-io.js';
 
@@ -68,7 +70,7 @@ export const NguPhapListModule = {
   },
 
   /**
-   * Vẽ khung cố định 1 lần duy nhất để giữ nguyên ô <input> tìm kiếm (sửa dứt điểm lỗi IME Kanji)
+   * Vẽ khung cố định 1 lần duy nhất để giữ nguyên ô <input> tìm kiếm (chống ngắt IME Kanji)
    */
   renderShell() {
     this.container.innerHTML = `
@@ -273,14 +275,15 @@ export const NguPhapListModule = {
               <span class="qv-kanji">${escapeHTML(item.pattern)}</span>
               ${item.group ? `<span class="grammar-group-badge">${escapeHTML(item.group)}</span>` : ''}
             </div>
+            ${item.levelStyle ? `<div class="grammar-level-style">🏷️ ${escapeHTML(item.levelStyle)}</div>` : ''}
           </div>
           <div>${renderLevelBadge(item.level)}</div>
         </div>
 
-        <div class="vocab-meaning grammar-meaning" style="margin-top: 4px;">
-          ${escapeHTML(item.meaning)}
+        <div class="vocab-meaning grammar-meaning" style="margin-top: 6px;">
+          ${renderGrammarMarkdown(item.meaning)}
         </div>
-        ${item.formation ? `<div class="grammar-formation">${escapeHTML(item.formation)}</div>` : ''}
+        ${item.formation ? `<div class="grammar-formation">${renderGrammarMarkdown(item.formation)}</div>` : ''}
 
         <div class="study-meta-row">
           <span class="review-timer ${timeStatus.cls}">${timeStatus.text}</span>
@@ -293,7 +296,7 @@ export const NguPhapListModule = {
           ? `
         <div class="detail-box note">
           <div class="detail-title">📌 Chú thích thêm</div>
-          <div class="multiline-text">${escapeHTML(item.notes)}</div>
+          ${renderGrammarMarkdown(item.notes)}
         </div>
       `
           : ''
@@ -303,8 +306,19 @@ export const NguPhapListModule = {
         item.usage
           ? `
         <div class="detail-box extra">
-          <div class="detail-title">💡 Cách dùng / Lưu ý</div>
-          <div class="multiline-text">${escapeHTML(item.usage)}</div>
+          <div class="detail-title">💡 Ngữ cảnh &amp; Sắc thái</div>
+          ${renderGrammarMarkdown(item.usage)}
+        </div>
+      `
+          : ''
+      }
+
+      ${
+        item.caution
+          ? `
+        <div class="detail-box caution">
+          <div class="detail-title">⚠️ Lưu ý tránh sai / Ràng buộc vế sau</div>
+          ${renderGrammarMarkdown(item.caution)}
         </div>
       `
           : ''
@@ -314,8 +328,8 @@ export const NguPhapListModule = {
         item.examples
           ? `
         <div class="detail-box syn">
-          <div class="detail-title">📖 Câu ví dụ</div>
-          <div class="multiline-text">${escapeHTML(item.examples)}</div>
+          <div class="detail-title">📖 Các trường hợp &amp; Ví dụ tiêu biểu</div>
+          ${renderGrammarMarkdown(item.examples)}
         </div>
       `
           : ''
@@ -325,9 +339,9 @@ export const NguPhapListModule = {
         distLinked.length > 0 || item.distinction
           ? `
         <div class="detail-box dist">
-          <div class="detail-title">⚖️ Phân biệt</div>
+          <div class="detail-title">⚖️ Mẫu câu tương đương / Phân biệt</div>
           ${distLinked.length > 0 ? `<div class="link-chip-row">${renderQvChips(distLinked, 'dist')}</div>` : ''}
-          ${item.distinction ? `<div class="multiline-text">${escapeHTML(item.distinction)}</div>` : ''}
+          ${item.distinction ? renderGrammarMarkdown(item.distinction) : ''}
         </div>
       `
           : ''
@@ -339,7 +353,18 @@ export const NguPhapListModule = {
         <div class="detail-box sim">
           <div class="detail-title">≈ Mẫu tương tự</div>
           ${simLinked.length > 0 ? `<div class="link-chip-row">${renderQvChips(simLinked, 'sim')}</div>` : ''}
-          ${item.similar ? `<div class="multiline-text">${escapeHTML(item.similar)}</div>` : ''}
+          ${item.similar ? renderGrammarMarkdown(item.similar) : ''}
+        </div>
+      `
+          : ''
+      }
+
+      ${
+        item.passage
+          ? `
+        <div class="detail-box passage">
+          <div class="detail-title">📰 Đoạn văn mẫu thực tế</div>
+          ${renderGrammarMarkdown(item.passage)}
         </div>
       `
           : ''
@@ -410,6 +435,9 @@ export const NguPhapListModule = {
     }, 2400);
   },
 
+  /**
+   * Form Thêm / Sửa mẫu ngữ pháp (đủ trường khuôn mẫu + 2 công tắc 2 chiều ĐỘC LẬP có tự gỡ chiều ngược)
+   */
   openFormModal(editItem = null) {
     const isEdit = Boolean(editItem);
     const allGrammar = getGrammarList();
@@ -419,15 +447,18 @@ export const NguPhapListModule = {
       id: null,
       pattern: '',
       group: '',
+      levelStyle: '',
       meaning: '',
       formation: '',
       notes: '',
       usage: '',
+      caution: '',
       examples: '',
       distinction: '',
       distinctionIds: [],
       similar: '',
       similarIds: [],
+      passage: '',
       level: 0,
       nextReviewAt: calcNextReviewAt(0),
       correctCount: 0,
@@ -440,6 +471,9 @@ export const NguPhapListModule = {
     const selectedSimIds = [...(item.similarIds || [])].filter((id) =>
       grammarMap.has(id)
     );
+    // Lưu lại danh sách liên kết ban đầu để tự gỡ chiều ngược nếu người dùng bấm × khi bật 2 chiều
+    const initialDistIds = [...selectedDistIds];
+    const initialSimIds = [...selectedSimIds];
 
     openCrudModal({
       title: isEdit ? '✏️ Chỉnh sửa mẫu ngữ pháp' : '➕ Thêm mẫu ngữ pháp mới',
@@ -451,14 +485,14 @@ export const NguPhapListModule = {
               class="form-input"
               name="pattern"
               required
-              placeholder="VD: ～おきに / ～わけにはいかない"
+              placeholder="VD: 〜あげく（に） / ～わけにはいかない"
               value="${escapeHTML(item.pattern)}"
             >
           </div>
           <div class="form-field">
             <label class="form-label">
               <span>Cấp độ (Lv)</span>
-              <span class="form-hint">Mặc định Lv 0</span>
+              <span class="form-hint">Mặc định Lv 0 (5 phút)</span>
             </label>
             <select class="form-select" name="level">
               ${renderLevelOptions(item.level)}
@@ -466,14 +500,25 @@ export const NguPhapListModule = {
           </div>
         </div>
 
-        <div class="form-field">
-          <label class="form-label">Nhóm / Chủ đề học</label>
-          <input
-            class="form-input"
-            name="group"
-            placeholder="VD: N2 · Nhóm chỉ thời gian, khoảng cách và tần suất..."
-            value="${escapeHTML(item.group)}"
-          >
+        <div class="form-row-2">
+          <div class="form-field">
+            <label class="form-label">Nhóm ngữ pháp</label>
+            <input
+              class="form-input"
+              name="group"
+              placeholder="VD: Nhóm chỉ trình tự - kết quả"
+              value="${escapeHTML(item.group)}"
+            >
+          </div>
+          <div class="form-field">
+            <label class="form-label">🏷️ Trình độ &amp; Văn phong</label>
+            <input
+              class="form-input"
+              name="levelStyle"
+              placeholder="VD: JLPT N2 | Văn viết & Giao tiếp thông thường"
+              value="${escapeHTML(item.levelStyle || '')}"
+            >
+          </div>
         </div>
 
         ${
@@ -493,7 +538,7 @@ export const NguPhapListModule = {
         <div class="form-field">
           <label class="form-label">
             <span>Ý nghĩa *</span>
-            <span class="form-hint">Nhấn Enter để xuống dòng</span>
+            <span class="form-hint">Hỗ trợ **in đậm** &amp; Enter xuống dòng</span>
           </label>
           <textarea
             class="form-textarea"
@@ -512,50 +557,64 @@ export const NguPhapListModule = {
             class="form-textarea"
             style="min-height: 64px;"
             name="formation"
-            placeholder="VD: N (số lượng / thời gian / khoảng cách) ＋ おきに ＋ V"
+            placeholder="VD: V-た + あげく（に）&#10;N + の + あげく（に）"
           >${escapeHTML(item.formation)}</textarea>
         </div>
 
         <div class="form-field">
           <label class="form-label">
             <span>📌 Chú thích thêm</span>
-            <span class="form-hint">Enter xuống dòng • Thu gọn trên thẻ</span>
+            <span class="form-hint">Thu gọn trên thẻ • Hỗ trợ Markdown</span>
           </label>
           <textarea
             class="form-textarea"
             name="notes"
-            placeholder="Giải thích chi tiết cấu trúc, ngoại lệ chia thể..."
+            placeholder="Các dạng kết hợp ít gặp, ngoại lệ chia thể..."
           >${escapeHTML(item.notes || '')}</textarea>
         </div>
 
         <div class="form-field">
           <label class="form-label">
-            <span>💡 Cách dùng / Ngữ cảnh / Lưu ý</span>
-            <span class="form-hint">Enter xuống dòng • Thu gọn trên thẻ</span>
+            <span>💡 Ngữ cảnh &amp; Sắc thái</span>
+            <span class="form-hint">Thu gọn trên thẻ • Hỗ trợ Markdown</span>
           </label>
           <textarea
             class="form-textarea"
             name="usage"
-            placeholder="Ghi chú sắc thái, ngữ cảnh sử dụng..."
+            placeholder="Giải thích môi trường sử dụng thực tế và sắc thái biểu đạt..."
           >${escapeHTML(item.usage)}</textarea>
         </div>
 
         <div class="form-field">
           <label class="form-label">
-            <span>📖 Câu ví dụ</span>
-            <span class="form-hint">Enter xuống dòng • Thu gọn trên thẻ</span>
+            <span>⚠️ Lưu ý tránh sai / Ràng buộc vế sau</span>
+            <span class="form-hint">Bẫy JLPT, giới hạn thì / chủ ngữ / kết quả tốt-xấu</span>
           </label>
           <textarea
             class="form-textarea"
-            name="examples"
-            placeholder="Nhập các câu ví dụ tiếng Nhật và dịch nghĩa..."
-          >${escapeHTML(item.examples)}</textarea>
+            name="caution"
+            placeholder="- Vế sau hầu hết là kết quả xấu...&#10;- Không đi kèm câu mệnh lệnh, ý chí..."
+          >${escapeHTML(item.caution || '')}</textarea>
         </div>
 
         <div class="form-field">
           <label class="form-label">
-            <span>⚖️ Phân biệt</span>
-            <span class="form-hint">Gắn chip 🔗 tới mẫu hay nhầm &amp;/hoặc ghi chú so sánh</span>
+            <span>📖 Các trường hợp &amp; Ví dụ tiêu biểu</span>
+            <span class="form-hint">Hỗ trợ **in đậm** ngữ pháp &amp; gạch đầu dòng</span>
+          </label>
+          <textarea
+            class="form-textarea"
+            style="min-height: 92px;"
+            name="examples"
+            placeholder="Nhập các trường hợp và câu ví dụ tiếng Nhật kèm dịch nghĩa..."
+          >${escapeHTML(item.examples)}</textarea>
+        </div>
+
+        <!-- KHUNG PHÂN BIỆT (CÓ CÔNG TẮC 2 CHIỀU ĐỘC LẬP + HỖ TRỢ BẢNG MARKDOWN) -->
+        <div class="form-field">
+          <label class="form-label">
+            <span>⚖️ Mẫu câu tương đương / Phân biệt</span>
+            <span class="form-hint">Chip 🔗 &amp;/hoặc Bảng Markdown so sánh</span>
           </label>
           <div class="link-picker-box dist" data-picker="dist">
             <div class="link-chip-row" id="picker-chips-dist"></div>
@@ -569,19 +628,30 @@ export const NguPhapListModule = {
               >
               <div class="picker-dropdown" id="picker-dropdown-dist"></div>
             </div>
+            <div class="inline-switch-row">
+              <div class="switch-info">
+                <span class="switch-title">🔁 2 chiều Phân biệt</span>
+                <span class="switch-desc">Bật để tự gắn &amp; tự gỡ chiều ngược lại bên các mẫu Phân biệt</span>
+              </div>
+              <label class="toggle-switch" title="Bật/tắt liên kết 2 chiều cho Phân biệt">
+                <input type="checkbox" name="syncDist" value="1">
+                <span class="toggle-slider"></span>
+              </label>
+            </div>
             <textarea
               class="form-textarea"
-              style="min-height: 62px;"
+              style="min-height: 76px;"
               name="distinction"
-              placeholder="Ghi chú so sánh sắc thái, điểm khác biệt (Enter xuống dòng)..."
+              placeholder="Ghi chú so sánh hoặc dán trực tiếp Bảng Markdown | Mẫu câu | Sắc thái | Điểm khác biệt |..."
             >${escapeHTML(item.distinction || '')}</textarea>
           </div>
         </div>
 
+        <!-- KHUNG MẪU TƯƠNG TỰ (CÓ CÔNG TẮC 2 CHIỀU ĐỘC LẬP — TỰ ẨN KHI TRỐNG) -->
         <div class="form-field">
           <label class="form-label">
             <span>≈ Mẫu tương tự</span>
-            <span class="form-hint">Gắn chip 🔗 tới mẫu cùng nhóm &amp;/hoặc ghi chú tự do</span>
+            <span class="form-hint">Tùy chọn (tự ẩn trên thẻ nếu để trống)</span>
           </label>
           <div class="link-picker-box sim" data-picker="sim">
             <div class="link-chip-row" id="picker-chips-sim"></div>
@@ -595,6 +665,16 @@ export const NguPhapListModule = {
               >
               <div class="picker-dropdown" id="picker-dropdown-sim"></div>
             </div>
+            <div class="inline-switch-row">
+              <div class="switch-info">
+                <span class="switch-title">🔁 2 chiều Mẫu tương tự</span>
+                <span class="switch-desc">Bật để tự gắn &amp; tự gỡ chiều ngược lại bên các Mẫu tương tự</span>
+              </div>
+              <label class="toggle-switch" title="Bật/tắt liên kết 2 chiều cho Mẫu tương tự">
+                <input type="checkbox" name="syncSim" value="1">
+                <span class="toggle-slider"></span>
+              </label>
+            </div>
             <textarea
               class="form-textarea"
               style="min-height: 58px;"
@@ -604,15 +684,17 @@ export const NguPhapListModule = {
           </div>
         </div>
 
-        <div class="bidirectional-switch-box">
-          <div class="switch-info">
-            <span class="switch-title">🔁 Tự động liên kết 2 chiều</span>
-            <span class="switch-desc">Mặc định tắt (1 chiều). Bật để các mẫu được chọn tự động gắn ngược lại mẫu này.</span>
-          </div>
-          <label class="toggle-switch" title="Bật/tắt liên kết 2 chiều">
-            <input type="checkbox" name="bidirectional" value="1">
-            <span class="toggle-slider"></span>
+        <div class="form-field">
+          <label class="form-label">
+            <span>📰 Đoạn văn mẫu thực tế &amp; Dịch nghĩa</span>
+            <span class="form-hint">Thu gọn trên thẻ • Hỗ trợ **in đậm**</span>
           </label>
+          <textarea
+            class="form-textarea"
+            style="min-height: 92px;"
+            name="passage"
+            placeholder="Đoạn văn hoặc hội thoại thực tế kèm phần Dịch nghĩa tiếng Việt..."
+          >${escapeHTML(item.passage || '')}</textarea>
         </div>
       `,
       afterRender: (bodyEl) => {
@@ -660,10 +742,8 @@ export const NguPhapListModule = {
               if (g.id === item.id) return false;
               if (idList.includes(g.id)) return false;
               if (!q) return true;
-              return [g.pattern, g.group, g.meaning]
-                .join(' ')
-                .toLowerCase()
-                .includes(q);
+              const text = `${g.pattern} ${g.group} ${g.levelStyle || ''} ${g.meaning}`;
+              return `${text} ${stripFurigana(text)}`.toLowerCase().includes(q);
             });
 
             if (candidates.length === 0) {
@@ -728,22 +808,26 @@ export const NguPhapListModule = {
           ? calcNextReviewAt(newLevel)
           : item.nextReviewAt;
         const resetWrong = formData.get('resetWrong') === '1';
-        const isBidirectional = formData.get('bidirectional') === '1';
+        const syncDist = formData.get('syncDist') === '1';
+        const syncSim = formData.get('syncSim') === '1';
 
         let list = getGrammarList();
         const payload = {
           id: isEdit ? item.id : createId('np'),
           pattern,
           group: formData.get('group').trim(),
+          levelStyle: formData.get('levelStyle').trim(),
           meaning,
           formation: formData.get('formation').trim(),
           notes: formData.get('notes').trim(),
           usage: formData.get('usage').trim(),
+          caution: formData.get('caution').trim(),
           examples: formData.get('examples').trim(),
           distinction: formData.get('distinction').trim(),
           distinctionIds: [...selectedDistIds],
           similar: formData.get('similar').trim(),
           similarIds: [...selectedSimIds],
+          passage: formData.get('passage').trim(),
           level: newLevel,
           nextReviewAt,
           correctCount: isEdit ? item.correctCount || 0 : 0,
@@ -757,35 +841,35 @@ export const NguPhapListModule = {
           list.unshift(payload);
         }
 
-        if (
-          isBidirectional &&
-          (selectedSimIds.length > 0 || selectedDistIds.length > 0)
-        ) {
-          list = syncGrammarBidirectionalLinks(
-            list,
-            payload.id,
-            selectedSimIds,
-            selectedDistIds
-          );
+        // Đồng bộ 2 chiều độc lập (tự gắn ngược & tự gỡ chiều ngược lại nếu vừa bấm ×)
+        if (syncDist || syncSim) {
+          list = syncGrammarBidirectionalLinks(list, payload.id, {
+            distIds: selectedDistIds,
+            prevDistIds: initialDistIds,
+            syncDist,
+            simIds: selectedSimIds,
+            prevSimIds: initialSimIds,
+            syncSim
+          });
         }
 
         saveGrammarList(list);
         closeCrudModal();
 
+        const syncLabels = [];
+        if (syncDist) syncLabels.push('Phân biệt');
+        if (syncSim) syncLabels.push('Mẫu tương tự');
+        const syncText =
+          syncLabels.length > 0 ? ` (2 chiều: ${syncLabels.join(' & ')})` : '';
+
         if (isEdit) {
           showToast(
             resetWrong
-              ? 'Đã cập nhật & đặt lại số lần sai!'
-              : isBidirectional
-                ? 'Đã cập nhật mẫu ngữ pháp (liên kết 2 chiều)!'
-                : 'Đã cập nhật mẫu ngữ pháp!'
+              ? `Đã cập nhật & đặt lại số lần sai${syncText}!`
+              : `Đã cập nhật mẫu ngữ pháp${syncText}!`
           );
         } else {
-          showToast(
-            isBidirectional
-              ? 'Đã thêm mẫu ngữ pháp mới (liên kết 2 chiều)!'
-              : 'Đã thêm mẫu ngữ pháp mới!'
-          );
+          showToast(`Đã thêm mẫu ngữ pháp mới${syncText}!`);
         }
 
         this.renderDynamic();
@@ -836,20 +920,24 @@ export const NguPhapListModule = {
         .map((g) => `${g.pattern} ${g.group}`)
         .join(' ');
 
-      const haystack = [
+      const rawJoined = [
         item.pattern,
         item.group,
+        item.levelStyle || '',
         item.meaning,
         item.formation,
         item.notes || '',
         item.usage,
+        item.caution || '',
         item.examples,
         item.distinction || '',
         item.similar || '',
+        item.passage || '',
         linkedPatternsText
-      ]
-        .join(' ')
-        .toLowerCase();
+      ].join(' ');
+
+      // Gộp cả bản gốc lẫn bản bỏ furigana `(hiragana)` để gõ Kanji liền vẫn khớp 100%
+      const haystack = `${rawJoined} ${stripFurigana(rawJoined)}`.toLowerCase();
 
       if (this.searchMode === 'and') {
         return activeTerms.every((term) => haystack.includes(term));
@@ -917,14 +1005,16 @@ export const NguPhapListModule = {
       clearBtn.style.display = hasAnySearch ? 'inline-flex' : 'none';
     }
 
-    // 2. Cập nhật thanh nút hành động
+    // 2. Cập nhật thanh nút hành động (gắn thêm nút 📋 Dán mẫu AI)
     const hasAnyDetails = (i) =>
       Boolean(
         i.notes ||
           i.usage ||
+          i.caution ||
           i.examples ||
           i.distinction ||
           i.similar ||
+          i.passage ||
           (i.distinctionIds && i.distinctionIds.length > 0) ||
           (i.similarIds && i.similarIds.length > 0)
       );
@@ -966,6 +1056,7 @@ export const NguPhapListModule = {
       `
           : ''
       }
+      <button type="button" class="shell-secondary-btn" id="np-paste-md-btn" title="Dán nguyên bài khuôn mẫu Ngữ pháp Markdown từ AI">📋 Dán mẫu AI</button>
       <button type="button" class="shell-secondary-btn" id="np-import-btn">📥 Nhập file</button>
       <button type="button" class="shell-secondary-btn" id="np-export-btn">📤 Xuất file</button>
       <button type="button" class="shell-action-btn" id="np-add-btn">➕ Thêm ngữ pháp</button>
@@ -1008,7 +1099,7 @@ export const NguPhapListModule = {
     const listEl = this.container.querySelector('#np-item-list');
     listEl.innerHTML =
       filtered.length === 0
-        ? `<div class="shell-card empty-state">Chưa có mẫu ngữ pháp nào${allItems.length > 0 ? ' khớp từ khóa / bộ lọc hiện tại' : ''}. Hãy bấm <strong>➕ Thêm ngữ pháp</strong> hoặc <strong>📥 Nhập file</strong> nhé!</div>`
+        ? `<div class="shell-card empty-state">Chưa có mẫu ngữ pháp nào${allItems.length > 0 ? ' khớp từ khóa / bộ lọc hiện tại' : ''}. Hãy bấm <strong>📋 Dán mẫu AI</strong>, <strong>➕ Thêm ngữ pháp</strong> hoặc <strong>📥 Nhập file</strong> nhé!</div>`
         : filtered
             .map((item) => {
               const hasDist = Boolean(
@@ -1021,10 +1112,12 @@ export const NguPhapListModule = {
 
               const tags = [];
               if (item.notes) tags.push('📌 Chú thích');
-              if (item.usage) tags.push('💡 Cách dùng');
+              if (item.usage) tags.push('💡 Sắc thái');
+              if (item.caution) tags.push('⚠️ Tránh sai');
               if (item.examples) tags.push('📖 Ví dụ');
               if (hasDist) tags.push('⚖️ Phân biệt');
               if (hasSim) tags.push('≈ Tương tự');
+              if (item.passage) tags.push('📰 Đoạn văn');
 
               const hasDetails = tags.length > 0;
               const isExpanded = this.expandedIds.has(item.id);
@@ -1047,8 +1140,10 @@ export const NguPhapListModule = {
                         ${item.group ? `<span class="grammar-group-badge">${escapeHTML(item.group)}</span>` : ''}
                       </div>
 
-                      <div class="vocab-meaning grammar-meaning">${escapeHTML(item.meaning)}</div>
-                      ${item.formation ? `<div class="grammar-formation">${escapeHTML(item.formation)}</div>` : ''}
+                      ${item.levelStyle ? `<div class="grammar-level-style">🏷️ ${escapeHTML(item.levelStyle)}</div>` : ''}
+
+                      <div class="vocab-meaning grammar-meaning">${renderGrammarMarkdown(item.meaning)}</div>
+                      ${item.formation ? `<div class="grammar-formation">${renderGrammarMarkdown(item.formation)}</div>` : ''}
 
                       <div class="study-meta-row">
                         <span class="review-timer ${timeStatus.cls}">${timeStatus.text}</span>
@@ -1094,7 +1189,7 @@ export const NguPhapListModule = {
                           ? `
                         <div class="detail-box note full-span">
                           <div class="detail-title">📌 Chú thích thêm</div>
-                          <div class="multiline-text">${escapeHTML(item.notes)}</div>
+                          ${renderGrammarMarkdown(item.notes)}
                         </div>
                       `
                           : ''
@@ -1103,8 +1198,18 @@ export const NguPhapListModule = {
                         item.usage
                           ? `
                         <div class="detail-box extra full-span">
-                          <div class="detail-title">💡 Cách dùng / Lưu ý</div>
-                          <div class="multiline-text">${escapeHTML(item.usage)}</div>
+                          <div class="detail-title">💡 Ngữ cảnh &amp; Sắc thái</div>
+                          ${renderGrammarMarkdown(item.usage)}
+                        </div>
+                      `
+                          : ''
+                      }
+                      ${
+                        item.caution
+                          ? `
+                        <div class="detail-box caution full-span">
+                          <div class="detail-title">⚠️ Lưu ý tránh sai / Ràng buộc vế sau</div>
+                          ${renderGrammarMarkdown(item.caution)}
                         </div>
                       `
                           : ''
@@ -1113,8 +1218,8 @@ export const NguPhapListModule = {
                         item.examples
                           ? `
                         <div class="detail-box syn full-span">
-                          <div class="detail-title">📖 Câu ví dụ</div>
-                          <div class="multiline-text">${escapeHTML(item.examples)}</div>
+                          <div class="detail-title">📖 Các trường hợp &amp; Ví dụ tiêu biểu</div>
+                          ${renderGrammarMarkdown(item.examples)}
                         </div>
                       `
                           : ''
@@ -1123,9 +1228,9 @@ export const NguPhapListModule = {
                         hasDist
                           ? `
                         <div class="detail-box dist full-span">
-                          <div class="detail-title">⚖️ Phân biệt</div>
+                          <div class="detail-title">⚖️ Mẫu câu tương đương / Phân biệt</div>
                           ${renderLinkChips(item.distinctionIds, 'dist')}
-                          ${item.distinction ? `<div class="multiline-text">${escapeHTML(item.distinction)}</div>` : ''}
+                          ${item.distinction ? renderGrammarMarkdown(item.distinction) : ''}
                         </div>
                       `
                           : ''
@@ -1136,7 +1241,17 @@ export const NguPhapListModule = {
                         <div class="detail-box sim full-span">
                           <div class="detail-title">≈ Mẫu tương tự</div>
                           ${renderLinkChips(item.similarIds, 'sim')}
-                          ${item.similar ? `<div class="multiline-text">${escapeHTML(item.similar)}</div>` : ''}
+                          ${item.similar ? renderGrammarMarkdown(item.similar) : ''}
+                        </div>
+                      `
+                          : ''
+                      }
+                      ${
+                        item.passage
+                          ? `
+                        <div class="detail-box passage full-span">
+                          <div class="detail-title">📰 Đoạn văn mẫu thực tế</div>
+                          ${renderGrammarMarkdown(item.passage)}
                         </div>
                       `
                           : ''
@@ -1169,6 +1284,10 @@ export const NguPhapListModule = {
         this.renderDynamic();
       });
     }
+
+    actionsEl.querySelector('#np-paste-md-btn').addEventListener('click', () => {
+      GrammarIO.openPasteMarkdownModal(() => this.renderDynamic());
+    });
 
     actionsEl.querySelector('#np-import-btn').addEventListener('click', () => {
       GrammarIO.openImportModal(() => this.renderDynamic());

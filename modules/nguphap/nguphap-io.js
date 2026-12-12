@@ -12,9 +12,10 @@ import {
 import { getGrammarList, saveGrammarList } from './nguphap-data.js';
 
 /**
- * Quy chuẩn 9 cột Ngữ pháp theo đúng thứ tự 1-2-3-6-4-5-7-8-9:
+ * Quy chuẩn 12 cột Ngữ pháp (giữ nguyên 9 cột đầu đúng thứ tự 1-2-3-6-4-5-7-8-9 để tương thích 100% file 9 cột cũ):
  * 0: MauNguPhap | 1: Nhom | 2: YNghia | 3: CachDung | 4: CachChia
  * 5: ChuThich   | 6: ViDu | 7: PhanBiet | 8: MauTuongTu
+ * 9: TrinhDoVanPhong | 10: LuuYTranhSai | 11: DoanVanMau
  */
 export const GRAMMAR_COLUMNS = [
   {
@@ -38,7 +39,7 @@ export const GRAMMAR_COLUMNS = [
   {
     key: 'usage',
     header: 'CachDung',
-    aliases: ['cachdung', 'usage', 'ngucanh', 'luuy', 'cachdungluuy', 'cachdungngucanhluuy'],
+    aliases: ['cachdung', 'usage', 'ngucanh', 'luuy', 'sacthai', 'ngucanhsacthai', 'cachdungluuy'],
     jpAliases: ['使い方', '用法', '注意']
   },
   {
@@ -70,8 +71,243 @@ export const GRAMMAR_COLUMNS = [
     header: 'MauTuongTu',
     aliases: ['mautuongtu', 'tuongtu', 'similar', 'dongnghia', 'synonyms'],
     jpAliases: ['類義', '類似', '似た表現']
+  },
+  {
+    key: 'levelStyle',
+    header: 'TrinhDoVanPhong',
+    aliases: ['trinhdovanphong', 'trinhdo', 'vanphong', 'levelstyle', 'jlpt', 'style'],
+    jpAliases: ['レベル', '文体']
+  },
+  {
+    key: 'caution',
+    header: 'LuuYTranhSai',
+    aliases: ['luuytranhsai', 'tranhsai', 'rangbuoc', 'caution', 'warning', 'bayjlpt'],
+    jpAliases: ['誤用注意', '注意点']
+  },
+  {
+    key: 'passage',
+    header: 'DoanVanMau',
+    aliases: ['doanvanmau', 'doanvan', 'hoithoai', 'passage', 'dialogue'],
+    jpAliases: ['会話例', '本文', '例文集']
   }
 ];
+
+/**
+ * Làm gọn nhiều dòng trống liên tiếp và khoảng trắng đầu cuối
+ */
+function cleanMultiline(text = '') {
+  return String(text || '')
+    .replace(/\r\n?/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+/**
+ * Bỏ dấu gạch đầu dòng đầu câu (nếu cần làm gọn mục 1 dòng như Ý nghĩa chính)
+ */
+function stripLeadingBullet(line = '') {
+  return String(line || '').replace(/^\s*[-•*]\s+/, '').trim();
+}
+
+/**
+ * Chuẩn hóa nhãn tiêu đề mục trong bài khuôn mẫu Markdown để nhận diện linh hoạt
+ */
+function normalizeSectionLabel(str = '') {
+  return String(str || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/gi, 'd')
+    .toLowerCase()
+    .replace(/[^a-z0-9\s&/]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * Phân tích 1 khối Markdown khuôn mẫu Ngữ pháp thành object chuẩn
+ */
+function parseSingleMarkdownBlock(blockText) {
+  const lines = String(blockText || '').replace(/\r\n?/g, '\n').split('\n');
+  let pattern = '';
+
+  // 1. Trích tên mẫu ngữ pháp ở dòng tiêu đề ## ...
+  let startIdx = 0;
+  for (let i = 0; i < lines.length; i++) {
+    const trimmed = lines[i].trim();
+    if (!trimmed) continue;
+    const hMatch = trimmed.match(/^#{1,4}\s+(.+)$/);
+    if (hMatch) {
+      pattern = hMatch[1].replace(/^\*\*|\*\*$/g, '').trim();
+      startIdx = i + 1;
+    }
+    break;
+  }
+
+  // 2. Quét từng mục **Nhãn:**
+  const sections = {
+    group: [],
+    levelStyle: [],
+    meaningBlock: [],
+    structureBlock: [],
+    caution: [],
+    examples: [],
+    distinction: [],
+    passageJp: [],
+    passageVi: [],
+    similar: []
+  };
+
+  let currentSection = null;
+
+  const detectSectionKey = (rawLabel) => {
+    const norm = normalizeSectionLabel(rawLabel);
+    if (norm.includes('nhom ngu phap') || norm === 'nhom') return 'group';
+    if (norm.includes('trinh do') || norm.includes('van phong')) return 'levelStyle';
+    if (norm.includes('y nghia')) return 'meaningBlock';
+    if (norm === 'cau truc' || norm.includes('cach chia') || norm.includes('cach ket hop')) return 'structureBlock';
+    if (norm.includes('luu y tranh sai') || norm.includes('rang buoc ve sau')) return 'caution';
+    if (norm.includes('truong hop') || norm.includes('vi du tieu bieu') || norm === 'vi du') return 'examples';
+    if (norm.includes('tuong duong') || norm.includes('phan biet')) return 'distinction';
+    if (norm.includes('mau tuong tu')) return 'similar';
+    if (norm.includes('doan van mau')) return 'passageJp';
+    if (norm.includes('dich nghia')) return 'passageVi';
+    return null;
+  };
+
+  for (let i = startIdx; i < lines.length; i++) {
+    const line = lines[i];
+    const trimmed = line.trim();
+
+    // Bỏ qua đường kẻ ngang phân tách --- giữa các mẫu
+    if (/^[-*_]{3,}$/.test(trimmed)) continue;
+
+    // Nhận diện đầu mục dạng: **Nhãn:** nội dung hoặc **Nhãn**: nội dung
+    const secMatch = trimmed.match(/^\*\*([^*]+?):?\*\*\s*:?\s*(.*)$/);
+    if (secMatch) {
+      const detected = detectSectionKey(secMatch[1]);
+      if (detected) {
+        currentSection = detected;
+        if (secMatch[2] && secMatch[2].trim()) {
+          sections[currentSection].push(secMatch[2].trim());
+        }
+        continue;
+      }
+    }
+
+    if (currentSection) {
+      sections[currentSection].push(line);
+    }
+  }
+
+  // 3. Tách khối "Ý nghĩa, Ngữ cảnh & Sắc thái" -> meaning + usage
+  const meaningLines = [];
+  const usageLines = [];
+  let inUsageSub = false;
+
+  sections.meaningBlock.forEach((line) => {
+    const trimmed = line.trim();
+    if (!trimmed) {
+      if (inUsageSub) usageLines.push('');
+      return;
+    }
+
+    const usageMatch = trimmed.match(
+      /^(?:[-•*]\s*)?\*\*[^*]*?(?:ngữ\s*cảnh|sắc\s*thái|cách\s*dùng)[^*]*?:?\*\*\s*:?\s*(.*)$/i
+    );
+    if (usageMatch) {
+      inUsageSub = true;
+      if (usageMatch[1] && usageMatch[1].trim()) {
+        usageLines.push(usageMatch[1].trim());
+      }
+      return;
+    }
+
+    if (inUsageSub) {
+      usageLines.push(trimmed);
+    } else {
+      meaningLines.push(stripLeadingBullet(trimmed));
+    }
+  });
+
+  // 4. Tách khối "Cấu trúc" -> formation + notes (tự cắt dòng "(Chú thích thêm):")
+  const formationLines = [];
+  const notesLines = [];
+  let inNotesSub = false;
+
+  sections.structureBlock.forEach((line) => {
+    const trimmed = line.trim();
+    if (!trimmed) {
+      if (inNotesSub) notesLines.push('');
+      return;
+    }
+
+    const noteMatch = trimmed.match(
+      /^(?:[-•*]\s*)?(?:\*\*)?\s*\(?\s*chú\s*thích\s*thêm\s*\)?\s*:?\s*(?:\*\*)?\s*:?\s*(.*)$/i
+    );
+    if (noteMatch) {
+      inNotesSub = true;
+      if (noteMatch[1] && noteMatch[1].trim()) {
+        notesLines.push(noteMatch[1].trim());
+      }
+      return;
+    }
+
+    if (inNotesSub) {
+      notesLines.push(trimmed);
+    } else {
+      formationLines.push(stripLeadingBullet(trimmed));
+    }
+  });
+
+  // 5. Gộp "Đoạn văn mẫu thực tế" + "Dịch nghĩa tiếng Việt" vào 1 ô passage sạch gọn
+  const jpText = cleanMultiline(sections.passageJp.join('\n'));
+  const viText = cleanMultiline(sections.passageVi.join('\n'));
+  let passage = '';
+  if (jpText && viText) {
+    passage = `${jpText}\n\n**Dịch nghĩa tiếng Việt:**\n${viText}`;
+  } else {
+    passage = jpText || viText;
+  }
+
+  return {
+    pattern: pattern.trim(),
+    group: cleanMultiline(sections.group.join(' ')),
+    levelStyle: cleanMultiline(sections.levelStyle.join(' ')),
+    meaning: cleanMultiline(meaningLines.join('\n')),
+    formation: cleanMultiline(formationLines.join('\n')),
+    notes: cleanMultiline(notesLines.join('\n')),
+    usage: cleanMultiline(usageLines.join('\n')),
+    caution: cleanMultiline(sections.caution.join('\n')),
+    examples: cleanMultiline(sections.examples.join('\n')),
+    distinction: cleanMultiline(sections.distinction.join('\n')),
+    similar: cleanMultiline(sections.similar.join('\n')),
+    passage
+  };
+}
+
+/**
+ * Bóc tách toàn bộ văn bản dán vào (hỗ trợ dán liền lúc 1 hoặc nhiều mẫu `## ...`)
+ */
+export function parseGrammarMarkdownText(rawText = '') {
+  const normalized = String(rawText || '').replace(/\r\n?/g, '\n').trim();
+  if (!normalized) return [];
+
+  // Tách theo các dòng tiêu đề cấp 2 `## ...` ở đầu dòng
+  const chunks = normalized
+    .split(/(?=^##\s+)/m)
+    .map((c) => c.trim())
+    .filter(Boolean);
+
+  const results = [];
+  chunks.forEach((chunk) => {
+    const parsed = parseSingleMarkdownBlock(chunk);
+    if (parsed.pattern || parsed.meaning) {
+      results.push(parsed);
+    }
+  });
+
+  return results;
+}
 
 export const GrammarIO = {
   normalizeHeader(str = '') {
@@ -97,7 +333,7 @@ export const GrammarIO = {
   },
 
   /**
-   * Chuẩn hóa khóa kiểm tra trùng theo Mẫu ngữ pháp (đồng nhất các dấu sóng ~, ～, 〜 và khoảng trắng)
+   * Chuẩn hóa khóa kiểm tra trùng theo Mẫu ngữ pháp (đồng nhất dấu sóng & khoảng trắng)
    */
   makeDuplicateKey(item) {
     return String(item.pattern || '')
@@ -197,8 +433,9 @@ export const GrammarIO = {
       if (min > 0) score += 1000;
       if (min === max && min > 0) score += 500;
       else score -= (max - min) * 40;
-      if (min >= 2 && max <= 14) score += 200;
-      if (Math.round(avg) === GRAMMAR_COLUMNS.length - 1) score += 150;
+      if (min >= 2 && max <= 16) score += 200;
+      const rounded = Math.round(avg);
+      if (rounded === 8 || rounded === GRAMMAR_COLUMNS.length - 1) score += 150;
       score += avg;
 
       if (score > bestScore) {
@@ -260,11 +497,6 @@ export const GrammarIO = {
     return rows;
   },
 
-  /**
-   * Chuyển mảng 2 chiều (CSV/Excel) thành danh sách mẫu Ngữ pháp:
-   * - Nếu có dòng tiêu đề -> ánh xạ linh hoạt theo tên cột.
-   * - Nếu KHÔNG có tiêu đề -> giữ nguyên dòng 1 và khớp theo đúng 9 cột chuẩn (1-2-3-6-4-5-7-8-9).
-   */
   parseRowsMatrix(matrix) {
     const nonEmptyRows = (matrix || []).filter(
       (r) => Array.isArray(r) && r.some((v) => String(v ?? '').trim() !== '')
@@ -351,7 +583,10 @@ export const GrammarIO = {
       ChuThich: item.notes || '',
       ViDu: item.examples || '',
       PhanBiet: item.distinction || '',
-      MauTuongTu: item.similar || ''
+      MauTuongTu: item.similar || '',
+      TrinhDoVanPhong: item.levelStyle || '',
+      LuuYTranhSai: item.caution || '',
+      DoanVanMau: item.passage || ''
     }));
   },
 
@@ -379,15 +614,10 @@ export const GrammarIO = {
       header: GRAMMAR_COLUMNS.map((c) => c.header)
     });
     ws['!cols'] = [
-      { wch: 22 },
-      { wch: 22 },
-      { wch: 32 },
-      { wch: 30 },
-      { wch: 28 },
-      { wch: 26 },
-      { wch: 36 },
-      { wch: 28 },
-      { wch: 24 }
+      { wch: 22 }, { wch: 24 }, { wch: 32 },
+      { wch: 30 }, { wch: 28 }, { wch: 26 },
+      { wch: 36 }, { wch: 32 }, { wch: 22 },
+      { wch: 26 }, { wch: 30 }, { wch: 38 }
     ];
     const wb = window.XLSX.utils.book_new();
     window.XLSX.utils.book_append_sheet(wb, ws, 'NguPhap');
@@ -409,36 +639,28 @@ export const GrammarIO = {
   },
 
   downloadTemplateCSV() {
-    this.exportCSV(this.getSampleRows(), 'Mau_Nhap_NguPhap_9Cot.csv');
+    this.exportCSV(this.getSampleRows(), 'Mau_Nhap_NguPhap_12Cot.csv');
   },
 
   downloadTemplateExcel() {
-    this.exportExcel(this.getSampleRows(), 'Mau_Nhap_NguPhap_9Cot.xlsx');
+    this.exportExcel(this.getSampleRows(), 'Mau_Nhap_NguPhap_12Cot.xlsx');
   },
 
   getSampleRows() {
     return [
       {
-        pattern: '～おきに',
-        group: 'N2 · Thời gian & Tần suất',
-        meaning: 'Cứ cách [khoảng thời gian / khoảng cách / số lượng]... lại...',
-        usage: 'Diễn tả sự lặp lại đều đặn theo một khoảng cách cố định.',
-        formation: 'N (số lượng / thời gian / khoảng cách) ＋ おきに ＋ V\nN ＋ おきの ＋ N',
-        notes: '1日おきに = làm 1 ngày nghỉ 1 ngày (2 ngày 1 lần).',
-        examples: 'この電車は10分おきに出発します。\n→ Chuyến tàu này cứ cách 10 phút lại khởi hành.',
-        distinction: 'Khác với ～ごとに (1日ごとに = mỗi ngày / liên tục từng đơn vị).',
-        similar: '～ごとに'
-      },
-      {
-        pattern: '～につれて',
-        group: 'N2 · Biến đổi song song',
-        meaning: 'Càng... càng..., theo cùng với sự thay đổi của...',
-        usage: 'Diễn tả hai sự việc biến đổi dần dần theo cùng một hướng (một chiều).',
-        formation: 'Vる / N ＋ につれて',
-        notes: 'Không dùng cho hành động có chủ ý hoặc mệnh lệnh ở vế sau.',
-        examples: '年をとるにつれて、物忘れが多くなった。\n→ Càng lớn tuổi thì càng hay quên hơn.',
-        distinction: 'Tương tự ～にしたがって nhưng ～につれて thiên về thay đổi tự nhiên.',
-        similar: '～にしたがって / ～とともに'
+        pattern: '〜あげく（に）',
+        group: 'Nhóm chỉ trình tự - kết quả',
+        levelStyle: 'JLPT N2 | Văn viết & Giao tiếp thông thường',
+        meaning: 'Sau khi làm gì đó mãi / rốt cuộc thì / cuối cùng lại...',
+        usage: 'Diễn tả kết cục tiêu cực, thất vọng sau một quá trình dài tốn công sức.',
+        formation: 'V-た + あげく（に）\nN + の + あげく（に）',
+        notes: 'Có thể dùng dạng `〜あげくの + N` hoặc `〜あげくの果てに`.',
+        caution: 'Vế sau hầu hết là kết quả xấu và luôn ở thì quá khứ.',
+        examples: '- 散々 (さんざん) 悩んだ (なやんだ)**あげく**、結局何 (なに) も買わなかった。\n(Sau khi đắn đo mãi, cuối cùng tôi chẳng mua gì cả.)',
+        distinction: '| Mẫu câu | Sắc thái | Điểm khác biệt |\n| --- | --- | --- |\n| **〜あげく（に）** | Tiêu cực | Chủ yếu dùng cho kết quả xấu |\n| **〜末に** | Trung tính | Dùng cho cả kết quả tốt lẫn xấu |',
+        similar: '〜末に / 〜結果',
+        passage: '何時間も迷った**あげく**、不良品を買ってしまった。\n\n**Dịch nghĩa tiếng Việt:**\nSau mấy tiếng đắn đo mãi, cuối cùng lại mua trúng hàng lỗi.'
       }
     ];
   },
@@ -486,9 +708,354 @@ export const GrammarIO = {
   },
 
   /**
+   * Hàm lưu chung dùng cho cả Import File lẫn Dán nhanh khuôn mẫu AI
+   */
+  commitImportedRows(validRows, { dupMode = 'skip', isJsonBackup = false, reverseOrder = true } = {}) {
+    const list = getGrammarList();
+    const keyToOldItem = new Map(
+      list.map((item) => [this.makeDuplicateKey(item), item])
+    );
+    const idToOldItem = new Map(list.map((item) => [item.id, item]));
+    const usedIds = new Set(list.map((item) => item.id));
+
+    const rowsToProcess = reverseOrder ? [...validRows].reverse() : [...validRows];
+
+    const importedOrdered = [];
+    const placedOldIds = new Set();
+    const placedIndexById = new Map();
+
+    let added = 0;
+    let updated = 0;
+    let reordered = 0;
+
+    const buildUpdatedItem = (old, r) => ({
+      ...old,
+      pattern: (r.pattern || '').trim(),
+      group: (r.group || '').trim(),
+      levelStyle: (r.levelStyle || '').trim(),
+      meaning: (r.meaning || '').trim(),
+      usage: (r.usage || '').trim(),
+      formation: (r.formation || '').trim(),
+      notes: (r.notes || '').trim(),
+      caution: (r.caution || '').trim(),
+      examples: (r.examples || '').trim(),
+      distinction: (r.distinction || '').trim(),
+      similar: (r.similar || '').trim(),
+      passage: (r.passage || '').trim(),
+      ...(isJsonBackup
+        ? {
+            similarIds: Array.isArray(r.similarIds) ? r.similarIds : old.similarIds,
+            distinctionIds: Array.isArray(r.distinctionIds)
+              ? r.distinctionIds
+              : old.distinctionIds,
+            level: clampLevel(r.level ?? old.level),
+            nextReviewAt:
+              r.nextReviewAt !== undefined ? r.nextReviewAt : old.nextReviewAt,
+            correctCount: Number.isFinite(r.correctCount)
+              ? r.correctCount
+              : old.correctCount,
+            wrongCount: Number.isFinite(r.wrongCount)
+              ? r.wrongCount
+              : old.wrongCount
+          }
+        : {})
+    });
+
+    const buildNewItem = (r) => {
+      const candidateId =
+        isJsonBackup && r.id && !usedIds.has(r.id) ? r.id : createId('np');
+      usedIds.add(candidateId);
+
+      if (isJsonBackup) {
+        const lv = clampLevel(r.level ?? 0);
+        return {
+          id: candidateId,
+          pattern: (r.pattern || '').trim(),
+          group: (r.group || '').trim(),
+          levelStyle: (r.levelStyle || '').trim(),
+          meaning: (r.meaning || '').trim(),
+          usage: (r.usage || '').trim(),
+          formation: (r.formation || '').trim(),
+          notes: (r.notes || '').trim(),
+          caution: (r.caution || '').trim(),
+          examples: (r.examples || '').trim(),
+          distinction: (r.distinction || '').trim(),
+          distinctionIds: Array.isArray(r.distinctionIds) ? r.distinctionIds : [],
+          similar: (r.similar || '').trim(),
+          similarIds: Array.isArray(r.similarIds) ? r.similarIds : [],
+          passage: (r.passage || '').trim(),
+          level: lv,
+          nextReviewAt:
+            r.nextReviewAt !== undefined ? r.nextReviewAt : calcNextReviewAt(lv),
+          correctCount: Number.isFinite(r.correctCount) ? r.correctCount : 0,
+          wrongCount: Number.isFinite(r.wrongCount) ? r.wrongCount : 0
+        };
+      }
+
+      return {
+        id: candidateId,
+        pattern: (r.pattern || '').trim(),
+        group: (r.group || '').trim(),
+        levelStyle: (r.levelStyle || '').trim(),
+        meaning: (r.meaning || '').trim(),
+        usage: (r.usage || '').trim(),
+        formation: (r.formation || '').trim(),
+        notes: (r.notes || '').trim(),
+        caution: (r.caution || '').trim(),
+        examples: (r.examples || '').trim(),
+        distinction: (r.distinction || '').trim(),
+        distinctionIds: [],
+        similar: (r.similar || '').trim(),
+        similarIds: [],
+        passage: (r.passage || '').trim(),
+        level: 0,
+        nextReviewAt: calcNextReviewAt(0),
+        correctCount: 0,
+        wrongCount: 0
+      };
+    };
+
+    rowsToProcess.forEach((r) => {
+      const key = this.makeDuplicateKey(r);
+      const matchedOld =
+        dupMode === 'append'
+          ? null
+          : keyToOldItem.get(key) ||
+            (isJsonBackup && r.id ? idToOldItem.get(r.id) : null);
+
+      if (matchedOld) {
+        if (placedOldIds.has(matchedOld.id)) {
+          if (dupMode === 'update' && !reverseOrder) {
+            const idxInOrdered = placedIndexById.get(matchedOld.id);
+            if (idxInOrdered !== undefined) {
+              importedOrdered[idxInOrdered] = buildUpdatedItem(
+                importedOrdered[idxInOrdered],
+                r
+              );
+            }
+          }
+          return;
+        }
+
+        placedOldIds.add(matchedOld.id);
+        if (dupMode === 'skip') {
+          placedIndexById.set(matchedOld.id, importedOrdered.length);
+          importedOrdered.push(matchedOld);
+          reordered++;
+        } else {
+          const updatedItem = buildUpdatedItem(matchedOld, r);
+          placedIndexById.set(matchedOld.id, importedOrdered.length);
+          importedOrdered.push(updatedItem);
+          updated++;
+        }
+        return;
+      }
+
+      const newItem = buildNewItem(r);
+      placedIndexById.set(newItem.id, importedOrdered.length);
+      importedOrdered.push(newItem);
+      if (dupMode !== 'append') {
+        keyToOldItem.set(key, newItem);
+        placedOldIds.add(newItem.id);
+      }
+      added++;
+    });
+
+    const remainingOld = list.filter((item) => !placedOldIds.has(item.id));
+    const finalList = [...importedOrdered, ...remainingOld];
+    saveGrammarList(finalList);
+
+    return { added, updated, reordered };
+  },
+
+  /**
+   * MỚI: Hộp thoại 📋 Dán nhanh khuôn mẫu Ngữ pháp trực tiếp từ AI (hỗ trợ 1 hoặc nhiều mẫu `## ...`)
+   */
+  openPasteMarkdownModal(onSuccess) {
+    let validRows = [];
+
+    openIOModal({
+      title: '📋 Dán nhanh khuôn mẫu Ngữ pháp (Markdown từ AI)',
+      bodyHtml: `
+        <div class="io-template-bar">
+          <div style="line-height: 1.48;">
+            <strong>✨ Tự động bóc tách chuẩn khuôn mẫu:</strong>
+            <span style="color: var(--shell-text-muted);">
+              Chỉ cần copy nguyên bài AI (bắt đầu bằng <code>## Tên ngữ pháp</code>, có thể dán liền lúc nhiều mẫu) rồi dán vào ô bên dưới — web sẽ tự tách Ý nghĩa, Cấu trúc, Chú thích thêm, Lưu ý tránh sai, Ví dụ, Bảng phân biệt &amp; Đoạn văn mẫu!
+            </span>
+          </div>
+        </div>
+
+        <div class="form-field">
+          <label class="form-label">
+            <span>Nội dung khuôn mẫu Ngữ pháp</span>
+            <button type="button" class="shell-secondary-btn" id="np-paste-clear" style="padding: 3px 9px; font-size: 0.75rem;">✕ Xóa trắng</button>
+          </label>
+          <textarea
+            class="form-textarea gm-paste-textarea"
+            id="np-md-paste-input"
+            placeholder="Dán nguyên bài AI vào đây...&#10;&#10;## 〜あげく（に）&#10;**Nhóm ngữ pháp:** ...&#10;**Trình độ & Văn phong:** ...&#10;**Ý nghĩa, Ngữ cảnh & Sắc thái:**&#10;- ..."
+          ></textarea>
+        </div>
+
+        <div class="form-field">
+          <label class="form-label">
+            <span>Cách xử lý nếu mẫu ngữ pháp đã có sẵn trong kho</span>
+          </label>
+          <select class="form-select" id="np-paste-dup-mode">
+            <option value="update" selected>🔄 Cập nhật đè nội dung mới (Giữ nguyên Lv, lịch SRS &amp; chip liên kết)</option>
+            <option value="skip">⏭️ Giữ nguyên mẫu cũ &amp; đẩy lên đầu</option>
+            <option value="append">➕ Thêm mới tất cả (Không kiểm tra trùng)</option>
+          </select>
+        </div>
+
+        <div id="np-paste-preview" style="display: none; flex-direction: column; gap: 10px;"></div>
+      `,
+      footerHtml: `
+        <button type="button" class="shell-secondary-btn" id="io-modal-cancel">Hủy</button>
+        <button type="button" class="shell-action-btn" id="np-paste-confirm" disabled>📋 Nhập vào kho Ngữ pháp</button>
+      `,
+      afterRender: (bodyEl, footerEl) => {
+        const textarea = bodyEl.querySelector('#np-md-paste-input');
+        const clearBtn = bodyEl.querySelector('#np-paste-clear');
+        const dupSelect = bodyEl.querySelector('#np-paste-dup-mode');
+        const previewEl = bodyEl.querySelector('#np-paste-preview');
+        const confirmBtn = footerEl.querySelector('#np-paste-confirm');
+
+        const updatePreview = () => {
+          const raw = textarea.value.trim();
+          if (!raw) {
+            validRows = [];
+            previewEl.style.display = 'none';
+            confirmBtn.disabled = true;
+            confirmBtn.textContent = '📋 Nhập vào kho Ngữ pháp';
+            return;
+          }
+
+          const parsed = parseGrammarMarkdownText(raw);
+          const existingKeys = new Set(
+            getGrammarList().map((x) => this.makeDuplicateKey(x))
+          );
+          const dupMode = dupSelect.value;
+
+          validRows = [];
+          let invalidCount = 0;
+          let dupCount = 0;
+
+          parsed.forEach((r) => {
+            if (!r.pattern || !r.meaning) {
+              invalidCount++;
+              return;
+            }
+            const isDup = existingKeys.has(this.makeDuplicateKey(r));
+            if (isDup) dupCount++;
+            validRows.push({ ...r, _isDup: isDup });
+          });
+
+          previewEl.style.display = 'flex';
+
+          if (validRows.length === 0) {
+            previewEl.innerHTML = `
+              <div style="font-size: 0.85rem; color: var(--shell-danger); font-weight: 600;">
+                ⚠️ Chưa nhận diện được mẫu hợp lệ. Hãy kiểm tra đoạn dán có dòng tiêu đề <code>## Tên cấu trúc</code> và mục <code>**Ý nghĩa...**</code> nhé!
+              </div>
+            `;
+            confirmBtn.disabled = true;
+            confirmBtn.textContent = '📋 Chưa có mẫu hợp lệ';
+            return;
+          }
+
+          previewEl.innerHTML = `
+            <div class="io-stat-pills">
+              <span class="io-stat-pill ok">✅ Nhận diện: ${validRows.length} mẫu</span>
+              ${dupCount > 0 ? `<span class="io-stat-pill dup">⚠️ Trùng trong kho: ${dupCount}</span>` : ''}
+              ${invalidCount > 0 ? `<span class="io-stat-pill err">✕ Thiếu tên/nghĩa: ${invalidCount}</span>` : ''}
+            </div>
+
+            <div class="gm-paste-preview-list">
+              ${validRows
+                .slice(0, 6)
+                .map((r) => {
+                  const badges = [];
+                  if (r.levelStyle) badges.push('🏷️ Trình độ');
+                  if (r.formation) badges.push('🧩 Cấu trúc');
+                  if (r.notes) badges.push('📌 Chú thích');
+                  if (r.usage) badges.push('💡 Sắc thái');
+                  if (r.caution) badges.push('⚠️ Tránh sai');
+                  if (r.examples) badges.push('📖 Ví dụ');
+                  if (r.distinction) badges.push('⚖️ Bảng phân biệt');
+                  if (r.passage) badges.push('📰 Đoạn văn');
+
+                  const statusLabel = r._isDup
+                    ? dupMode === 'skip'
+                      ? '⬆️ Giữ cũ'
+                      : dupMode === 'update'
+                        ? '🔄 Cập nhật đè'
+                        : '➕ Thêm mới'
+                    : '✨ Mới (Lv 0)';
+
+                  return `
+                    <div class="gm-paste-preview-card">
+                      <div class="gm-paste-preview-head">
+                        <strong>${escapeHTML(r.pattern)}</strong>
+                        <span style="font-size: 0.76rem; font-weight: 700; color: var(--shell-accent-strong);">${statusLabel}</span>
+                      </div>
+                      ${r.group ? `<div style="font-size: 0.78rem; color: var(--shell-text-muted);">${escapeHTML(r.group)}</div>` : ''}
+                      <div class="multiline-text" style="font-size: 0.83rem; margin-top: 3px;"><strong>Ý nghĩa:</strong> ${escapeHTML(r.meaning)}</div>
+                      ${r.formation ? `<div class="multiline-text" style="font-size: 0.81rem; color: var(--shell-accent-strong); margin-top: 2px;"><strong>Cấu trúc:</strong> ${escapeHTML(r.formation)}</div>` : ''}
+                      <div class="gm-paste-preview-tags">
+                        ${badges.map((b) => `<span class="gm-mini-tag">${b}</span>`).join('')}
+                      </div>
+                    </div>
+                  `;
+                })
+                .join('')}
+            </div>
+            ${
+              validRows.length > 6
+                ? `<div style="font-size: 0.78rem; color: var(--shell-text-muted); text-align: right;">... và còn ${validRows.length - 6} mẫu khác</div>`
+                : ''
+            }
+          `;
+
+          confirmBtn.disabled = false;
+          confirmBtn.textContent = `📋 Nhập ngay (${validRows.length} mẫu)`;
+        };
+
+        textarea.addEventListener('input', updatePreview);
+        dupSelect.addEventListener('change', updatePreview);
+        clearBtn.addEventListener('click', () => {
+          textarea.value = '';
+          updatePreview();
+          textarea.focus();
+        });
+
+        confirmBtn.addEventListener('click', () => {
+          if (validRows.length === 0) return;
+          const dupMode = dupSelect.value;
+          const { added, updated, reordered } = this.commitImportedRows(validRows, {
+            dupMode,
+            isJsonBackup: false,
+            reverseOrder: false // Dán nhiều mẫu giữ đúng thứ tự mẫu đầu tiên lên đầu
+          });
+
+          closeIOModal();
+          const parts = [];
+          if (added > 0) parts.push(`✅ Thêm ${added}`);
+          if (updated > 0) parts.push(`🔄 Cập nhật ${updated}`);
+          if (reordered > 0) parts.push(`⬆️ Giữ cũ ${reordered}`);
+          showToast(`📋 Dán nhanh thành công: ${parts.join(' · ')}`);
+          if (typeof onSuccess === 'function') onSuccess();
+        });
+
+        setTimeout(() => textarea.focus(), 60);
+      }
+    });
+  },
+
+  /**
    * Mở hộp thoại Nhập file Ngữ pháp (.xlsx / .xls / .csv / .json)
-   * - Excel / CSV: đảo ngược dòng cuối file (mới nhất) lên đầu (a, b, c, d -> d, c, b, a -> e).
-   * - JSON Backup: giữ nguyên thứ tự trong file.
+   * Tương thích cả file 9 cột cũ lẫn 12 cột mới; đảo ngược dòng cuối file lên đầu (Excel/CSV)
    */
   openImportModal(onSuccess) {
     let parsedState = null;
@@ -498,9 +1065,9 @@ export const GrammarIO = {
       bodyHtml: `
         <div class="io-template-bar">
           <div style="line-height: 1.45;">
-            <strong>📋 9 cột chuẩn (1-2-3-6-4-5-7-8-9):</strong>
+            <strong>📋 12 cột (tương thích 100% file 9 cột cũ):</strong>
             <span style="color: var(--shell-text-muted);">
-              MauNguPhap · Nhom · YNghia · CachDung · CachChia · ChuThich · ViDu · PhanBiet · MauTuongTu
+              MauNguPhap · Nhom · YNghia · CachDung · CachChia · ChuThich · ViDu · PhanBiet · MauTuongTu · TrinhDoVanPhong · LuuYTranhSai · DoanVanMau
             </span>
           </div>
           <div style="display: flex; gap: 6px; flex-wrap: wrap;">
@@ -513,7 +1080,7 @@ export const GrammarIO = {
           <input type="file" id="np-io-file-input" accept=".xlsx,.xls,.csv,.json" style="display: none;">
           <div class="io-dropzone-icon">📂</div>
           <div class="io-dropzone-title" id="np-io-dropzone-title">Bấm chọn tệp hoặc kéo thả file Ngữ pháp vào đây</div>
-          <div class="io-dropzone-sub">Hỗ trợ Excel (.xlsx, .xls), CSV UTF-8 (.csv có/không tiêu đề) &amp; Backup (.json) · Dòng cuối file (mới nhất) sẽ lên đầu</div>
+          <div class="io-dropzone-sub">Hỗ trợ Excel (.xlsx, .xls), CSV UTF-8 (9 hoặc 12 cột, có/không tiêu đề) &amp; Backup (.json)</div>
         </div>
 
         <div class="form-field">
@@ -543,12 +1110,12 @@ export const GrammarIO = {
 
         bodyEl.querySelector('#np-io-tpl-xlsx').addEventListener('click', () => {
           this.downloadTemplateExcel();
-          showToast('Đã tải xuống file mẫu Excel Ngữ pháp (9 cột)!');
+          showToast('Đã tải xuống file mẫu Excel Ngữ pháp (12 cột)!');
         });
 
         bodyEl.querySelector('#np-io-tpl-csv').addEventListener('click', () => {
           this.downloadTemplateCSV();
-          showToast('Đã tải xuống file mẫu CSV Ngữ pháp (9 cột)!');
+          showToast('Đã tải xuống file mẫu CSV Ngữ pháp (12 cột)!');
         });
 
         const updatePreview = () => {
@@ -598,7 +1165,7 @@ export const GrammarIO = {
               <span class="io-stat-pill ok">✅ Hợp lệ: ${validRows.length}</span>
               ${duplicateCount > 0 ? `<span class="io-stat-pill dup">⚠️ Trùng trong kho: ${duplicateCount}</span>` : ''}
               ${invalidCount > 0 ? `<span class="io-stat-pill err">✕ Thiếu mẫu/nghĩa: ${invalidCount}</span>` : ''}
-              ${!parsedState.isJsonBackup && !parsedState.hasHeader && validRows.length > 0 ? `<span class="io-stat-pill">📋 Không tiêu đề · Tự khớp 9 cột</span>` : ''}
+              ${!parsedState.isJsonBackup && !parsedState.hasHeader && validRows.length > 0 ? `<span class="io-stat-pill">📋 Không tiêu đề · Tự khớp theo vị trí cột</span>` : ''}
               ${parsedState.isJsonBackup ? `<span class="io-stat-pill">💾 Khôi phục JSON</span>` : ''}
             </div>
 
@@ -711,156 +1278,15 @@ export const GrammarIO = {
           }
 
           const dupMode = dupSelect.value;
-          const list = getGrammarList();
-          const keyToOldItem = new Map(
-            list.map((item) => [this.makeDuplicateKey(item), item])
+          const { added, updated, reordered } = this.commitImportedRows(
+            parsedState.validRows,
+            {
+              dupMode,
+              isJsonBackup: parsedState.isJsonBackup,
+              reverseOrder: !parsedState.isJsonBackup
+            }
           );
-          const idToOldItem = new Map(list.map((item) => [item.id, item]));
-          const usedIds = new Set(list.map((item) => item.id));
-          const now = Date.now();
 
-          const rowsToProcess = parsedState.isJsonBackup
-            ? parsedState.validRows
-            : [...parsedState.validRows].reverse();
-
-          const importedOrdered = [];
-          const placedOldIds = new Set();
-          const placedIndexById = new Map();
-
-          let added = 0;
-          let updated = 0;
-          let reordered = 0;
-
-          const buildUpdatedItem = (old, r) => ({
-            ...old,
-            pattern: (r.pattern || '').trim(),
-            group: (r.group || '').trim(),
-            meaning: (r.meaning || '').trim(),
-            usage: (r.usage || '').trim(),
-            formation: (r.formation || '').trim(),
-            notes: (r.notes || '').trim(),
-            examples: (r.examples || '').trim(),
-            distinction: (r.distinction || '').trim(),
-            similar: (r.similar || '').trim(),
-            ...(parsedState.isJsonBackup
-              ? {
-                  similarIds: Array.isArray(r.similarIds) ? r.similarIds : old.similarIds,
-                  distinctionIds: Array.isArray(r.distinctionIds)
-                    ? r.distinctionIds
-                    : old.distinctionIds,
-                  level: clampLevel(r.level ?? old.level),
-                  nextReviewAt:
-                    r.nextReviewAt !== undefined ? r.nextReviewAt : old.nextReviewAt,
-                  correctCount: Number.isFinite(r.correctCount)
-                    ? r.correctCount
-                    : old.correctCount,
-                  wrongCount: Number.isFinite(r.wrongCount)
-                    ? r.wrongCount
-                    : old.wrongCount
-                }
-              : {})
-          });
-
-          const buildNewItem = (r) => {
-            const candidateId =
-              parsedState.isJsonBackup && r.id && !usedIds.has(r.id)
-                ? r.id
-                : createId('np');
-            usedIds.add(candidateId);
-
-            if (parsedState.isJsonBackup) {
-              const lv = clampLevel(r.level ?? 0);
-              return {
-                id: candidateId,
-                pattern: (r.pattern || '').trim(),
-                group: (r.group || '').trim(),
-                meaning: (r.meaning || '').trim(),
-                usage: (r.usage || '').trim(),
-                formation: (r.formation || '').trim(),
-                notes: (r.notes || '').trim(),
-                examples: (r.examples || '').trim(),
-                distinction: (r.distinction || '').trim(),
-                distinctionIds: Array.isArray(r.distinctionIds) ? r.distinctionIds : [],
-                similar: (r.similar || '').trim(),
-                similarIds: Array.isArray(r.similarIds) ? r.similarIds : [],
-                level: lv,
-                nextReviewAt:
-                  r.nextReviewAt !== undefined ? r.nextReviewAt : calcNextReviewAt(lv),
-                correctCount: Number.isFinite(r.correctCount) ? r.correctCount : 0,
-                wrongCount: Number.isFinite(r.wrongCount) ? r.wrongCount : 0
-              };
-            }
-
-            return {
-              id: candidateId,
-              pattern: (r.pattern || '').trim(),
-              group: (r.group || '').trim(),
-              meaning: (r.meaning || '').trim(),
-              usage: (r.usage || '').trim(),
-              formation: (r.formation || '').trim(),
-              notes: (r.notes || '').trim(),
-              examples: (r.examples || '').trim(),
-              distinction: (r.distinction || '').trim(),
-              distinctionIds: [],
-              similar: (r.similar || '').trim(),
-              similarIds: [],
-              level: 0,
-              nextReviewAt: calcNextReviewAt(0),
-              correctCount: 0,
-              wrongCount: 0
-            };
-          };
-
-          rowsToProcess.forEach((r) => {
-            const key = this.makeDuplicateKey(r);
-            const matchedOld =
-              dupMode === 'append'
-                ? null
-                : keyToOldItem.get(key) ||
-                  (parsedState.isJsonBackup && r.id ? idToOldItem.get(r.id) : null);
-
-            if (matchedOld) {
-              if (placedOldIds.has(matchedOld.id)) {
-                if (dupMode === 'update' && parsedState.isJsonBackup) {
-                  const idxInOrdered = placedIndexById.get(matchedOld.id);
-                  if (idxInOrdered !== undefined) {
-                    importedOrdered[idxInOrdered] = buildUpdatedItem(
-                      importedOrdered[idxInOrdered],
-                      r
-                    );
-                  }
-                }
-                return;
-              }
-
-              placedOldIds.add(matchedOld.id);
-              if (dupMode === 'skip') {
-                placedIndexById.set(matchedOld.id, importedOrdered.length);
-                importedOrdered.push(matchedOld);
-                reordered++;
-              } else {
-                const updatedItem = buildUpdatedItem(matchedOld, r);
-                placedIndexById.set(matchedOld.id, importedOrdered.length);
-                importedOrdered.push(updatedItem);
-                updated++;
-              }
-              return;
-            }
-
-            const newItem = buildNewItem(r);
-            placedIndexById.set(newItem.id, importedOrdered.length);
-            importedOrdered.push(newItem);
-            if (dupMode !== 'append') {
-              keyToOldItem.set(key, newItem);
-              placedOldIds.add(newItem.id);
-            }
-            added++;
-          });
-
-          const remainingOld = list.filter((item) => !placedOldIds.has(item.id));
-          const finalList = [...importedOrdered, ...remainingOld];
-
-          saveGrammarList(finalList);
           closeIOModal();
 
           const summaryParts = [];
@@ -912,8 +1338,8 @@ export const GrammarIO = {
         <div class="io-export-grid">
           <button type="button" class="io-export-card" id="np-io-exp-xlsx">
             <div>
-              <div class="io-export-card-title">📊 Xuất Excel chuẩn 9 cột (.xlsx)</div>
-              <div class="io-export-card-desc">Đúng thứ tự: MauNguPhap, Nhom, YNghia, CachDung, CachChia, ChuThich, ViDu, PhanBiet, MauTuongTu — mở chỉnh sửa ngay trên Excel / Google Sheets.</div>
+              <div class="io-export-card-title">📊 Xuất Excel chuẩn 12 cột (.xlsx)</div>
+              <div class="io-export-card-desc">Giữ nguyên 9 cột cũ ở đầu + 3 cột mới (TrinhDoVanPhong, LuuYTranhSai, DoanVanMau) ở cuối.</div>
             </div>
             <span class="io-export-badge">.XLSX</span>
           </button>
@@ -921,7 +1347,7 @@ export const GrammarIO = {
           <button type="button" class="io-export-card" id="np-io-exp-csv">
             <div>
               <div class="io-export-card-title">📄 Xuất bảng tính CSV (.csv UTF-8)</div>
-              <div class="io-export-card-desc">Đúng 9 cột chuẩn kèm UTF-8 BOM giúp mở trên Excel không bị lỗi font tiếng Nhật &amp; tiếng Việt.</div>
+              <div class="io-export-card-desc">Đúng 12 cột chuẩn kèm UTF-8 BOM giúp mở trên Excel không bị lỗi font tiếng Nhật &amp; tiếng Việt.</div>
             </div>
             <span class="io-export-badge">.CSV</span>
           </button>
@@ -929,7 +1355,7 @@ export const GrammarIO = {
           <button type="button" class="io-export-card" id="np-io-exp-json">
             <div>
               <div class="io-export-card-title">💾 Sao lưu toàn bộ dữ liệu (.json)</div>
-              <div class="io-export-card-desc">Giữ nguyên 100% cấp độ Lv, lịch hẹn SRS, số lần sai và toàn bộ chip liên kết 🔗 Phân biệt / Mẫu tương tự.</div>
+              <div class="io-export-card-desc">Giữ nguyên 100% cấp độ Lv, lịch hẹn SRS, số lần sai, toàn bộ khuôn mẫu và chip liên kết 🔗.</div>
             </div>
             <span class="io-export-badge">.JSON</span>
           </button>

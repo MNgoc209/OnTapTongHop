@@ -3685,3 +3685,403 @@ select optgroup,
         min-width: 0;
     }
 }
+
+/* ==========================================================
+   17. CỠ CHỮ RIÊNG TỪ VỰNG (A-/A/A+), CÔNG TẮC 2 CHIỀU GỌN
+       & GIAO DIỆN KHUÔN MẪU NGỮ PHÁP (MARKDOWN + BẢNG SO SÁNH)
+   ========================================================== */
+
+/* --- 17A. Cụm nút chọn cỡ chữ Từ vựng (A- / A / A+) trên Sidebar --- */
+.shell-font-group {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+}
+
+.shell-font-btn {
+    padding: 7px 6px;
+    border: 1px solid var(--shell-border);
+    border-radius: 10px;
+    background-color: var(--shell-surface);
+    color: var(--shell-text);
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 0.84rem;
+    font-weight: 700;
+    transition: all 0.2s ease;
+}
+
+.shell-font-btn:hover {
+    background-color: var(--shell-sidebar-hover);
+    border-color: var(--shell-accent-strong);
+}
+
+.shell-font-btn.active {
+    background: var(--shell-primary);
+    color: var(--shell-primary-text);
+    border-color: transparent;
+    box-shadow: 0 0 10px var(--shell-focus-ring);
+}
+
+/* --- 17B. 3 mức cỡ chữ RIÊNG cho Từ vựng (.vocab-font-scope) --- */
+/* Mức A- (sm): giữ nguyên cỡ gọn gốc */
+[data-vocab-font="sm"] .vocab-font-scope .vocab-kanji {
+    font-size: 1.32rem;
+}
+
+[data-vocab-font="sm"] .vocab-font-scope .vocab-reading {
+    font-size: 1.02rem;
+}
+
+[data-vocab-font="sm"] .vocab-font-scope .vocab-pos {
+    font-size: 0.88rem;
+}
+
+[data-vocab-font="sm"] .vocab-font-scope .vocab-meaning {
+    font-size: 0.95rem;
+}
+
+[data-vocab-font="sm"] .vocab-font-scope .detail-box,
+[data-vocab-font="sm"] .vocab-font-scope .detail-box .multiline-text {
+    font-size: 0.88rem;
+}
+
+/* Mức A (md — mặc định): nâng thoáng ~14–18% dễ đọc hơn hẳn */
+[data-vocab-font="md"] .vocab-font-scope .vocab-kanji {
+    font-size: 1.56rem;
+}
+
+[data-vocab-font="md"] .vocab-font-scope .vocab-reading {
+    font-size: 1.16rem;
+}
+
+[data-vocab-font="md"] .vocab-font-scope .vocab-pos {
+    font-size: 0.95rem;
+}
+
+[data-vocab-font="md"] .vocab-font-scope .vocab-meaning {
+    font-size: 1.08rem;
+    line-height: 1.55;
+}
+
+[data-vocab-font="md"] .vocab-font-scope .detail-box,
+[data-vocab-font="md"] .vocab-font-scope .detail-box .multiline-text {
+    font-size: 0.98rem;
+    line-height: 1.56;
+}
+
+[data-vocab-font="md"] .vocab-font-scope .detail-title {
+    font-size: 0.82rem;
+}
+
+[data-vocab-font="md"] .vocab-font-scope .vocab-link-chip {
+    font-size: 0.88rem;
+    padding: 5px 11px;
+}
+
+[data-vocab-font="md"] .vocab-font-scope .qv-kanji {
+    font-size: 1.82rem;
+}
+
+[data-vocab-font="md"] .vocab-font-scope .qv-reading {
+    font-size: 1.22rem;
+}
+
+/* Mức A+ (lg): cỡ lớn, cực rõ cho Kanji nhiều nét */
+[data-vocab-font="lg"] .vocab-font-scope .vocab-kanji {
+    font-size: 1.84rem;
+}
+
+[data-vocab-font="lg"] .vocab-font-scope .vocab-reading {
+    font-size: 1.32rem;
+}
+
+[data-vocab-font="lg"] .vocab-font-scope .vocab-pos {
+    font-size: 1.04rem;
+}
+
+[data-vocab-font="lg"] .vocab-font-scope .vocab-meaning {
+    font-size: 1.22rem;
+    line-height: 1.58;
+}
+
+[data-vocab-font="lg"] .vocab-font-scope .detail-box,
+[data-vocab-font="lg"] .vocab-font-scope .detail-box .multiline-text {
+    font-size: 1.10rem;
+    line-height: 1.6;
+}
+
+[data-vocab-font="lg"] .vocab-font-scope .detail-title {
+    font-size: 0.88rem;
+}
+
+[data-vocab-font="lg"] .vocab-font-scope .vocab-link-chip {
+    font-size: 0.96rem;
+    padding: 6px 12px;
+}
+
+[data-vocab-font="lg"] .vocab-font-scope .qv-kanji {
+    font-size: 2.08rem;
+}
+
+[data-vocab-font="lg"] .vocab-font-scope .qv-reading {
+    font-size: 1.38rem;
+}
+
+/* --- 17C. Công tắc 2 chiều đặt gọn ngay trong từng khung liên kết --- */
+.inline-switch-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 7px 11px;
+    border-radius: 10px;
+    background-color: var(--shell-surface);
+    border: 1px dashed var(--shell-border);
+}
+
+.inline-switch-row .switch-title {
+    font-size: 0.81rem;
+    font-weight: 700;
+}
+
+.inline-switch-row .switch-desc {
+    font-size: 0.72rem;
+    line-height: 1.35;
+}
+
+.inline-switch-row .toggle-switch {
+    width: 42px;
+    height: 23px;
+}
+
+.inline-switch-row .toggle-slider::before {
+    width: 17px;
+    height: 17px;
+    left: 3px;
+    top: 3px;
+}
+
+.inline-switch-row .toggle-switch input:checked+.toggle-slider::before {
+    transform: translateX(19px);
+}
+
+/* --- 17D. Màu sắc cho 2 hộp mới của Khuôn mẫu Ngữ pháp (Lưu ý tránh sai & Đoạn văn mẫu) --- */
+:root {
+    --detail-caution-bg: #fff3eb;
+    --detail-caution-border: #f8c49e;
+    --detail-passage-bg: #eef9f7;
+    --detail-passage-border: #a7dfd6;
+    --gm-strong-bg: rgba(245, 175, 175, 0.24);
+    --gm-strong-color: #9e2f44;
+    --gm-code-bg: rgba(74, 32, 36, 0.07);
+    --gm-table-head-bg: rgba(245, 175, 175, 0.22);
+    --gm-table-stripe: rgba(255, 255, 255, 0.52);
+}
+
+[data-theme="dark"] {
+    --detail-caution-bg: rgba(251, 146, 60, 0.13);
+    --detail-caution-border: rgba(253, 186, 116, 0.36);
+    --detail-passage-bg: rgba(94, 212, 198, 0.12);
+    --detail-passage-border: rgba(134, 232, 220, 0.34);
+    --gm-strong-bg: rgba(253, 172, 172, 0.20);
+    --gm-strong-color: #ffd0d7;
+    --gm-code-bg: rgba(255, 255, 255, 0.09);
+    --gm-table-head-bg: rgba(253, 172, 172, 0.18);
+    --gm-table-stripe: rgba(255, 255, 255, 0.03);
+}
+
+[data-palette="rainbow"] {
+    --detail-caution-bg: #fff2e8;
+    --detail-caution-border: #f9c79b;
+    --detail-passage-bg: #edf9f7;
+    --detail-passage-border: #9edcd2;
+    --gm-strong-bg: rgba(199, 179, 245, 0.24);
+    --gm-strong-color: #5c36a3;
+    --gm-code-bg: rgba(139, 110, 201, 0.10);
+    --gm-table-head-bg: rgba(199, 179, 245, 0.22);
+    --gm-table-stripe: rgba(255, 255, 255, 0.58);
+}
+
+[data-palette="rainbow"][data-theme="dark"] {
+    --detail-caution-bg: rgba(251, 166, 108, 0.14);
+    --detail-caution-border: rgba(251, 186, 136, 0.36);
+    --detail-passage-bg: rgba(110, 220, 204, 0.12);
+    --detail-passage-border: rgba(146, 235, 222, 0.34);
+    --gm-strong-bg: rgba(199, 179, 245, 0.24);
+    --gm-strong-color: #e9dcff;
+    --gm-code-bg: rgba(199, 179, 245, 0.14);
+    --gm-table-head-bg: rgba(199, 179, 245, 0.20);
+    --gm-table-stripe: rgba(255, 255, 255, 0.03);
+}
+
+.detail-box.caution {
+    background-color: var(--detail-caution-bg);
+    border-color: var(--detail-caution-border);
+}
+
+.detail-box.passage {
+    background-color: var(--detail-passage-bg);
+    border-color: var(--detail-passage-border);
+}
+
+/* Dòng 🏷️ Trình độ & Văn phong hiển thị tinh gọn dưới tên mẫu ngữ pháp */
+.grammar-level-style {
+    display: inline-block;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--shell-text-muted);
+    background: var(--shell-bg);
+    border: 1px solid var(--shell-border);
+    border-radius: 9px;
+    padding: 3px 9px;
+    margin: 2px 0 6px;
+    line-height: 1.45;
+    max-width: 100%;
+}
+
+/* --- 17E. Định dạng Markdown Ngữ pháp (In đậm, Gạch đầu dòng, Bảng phân biệt) --- */
+.gm-md {
+    font-size: inherit;
+    line-height: 1.58;
+    color: inherit;
+    word-break: break-word;
+    white-space: normal;
+}
+
+.gm-md> :first-child {
+    margin-top: 0;
+}
+
+.gm-md> :last-child {
+    margin-bottom: 0;
+}
+
+.gm-md p {
+    margin: 0 0 6px;
+}
+
+.gm-md ul {
+    margin: 4px 0 8px;
+    padding-left: 20px;
+}
+
+.gm-md li {
+    margin-bottom: 4px;
+}
+
+.gm-md li:last-child {
+    margin-bottom: 0;
+}
+
+.gm-md strong {
+    font-weight: 800;
+    color: var(--gm-strong-color);
+    background: var(--gm-strong-bg);
+    padding: 0 4px;
+    border-radius: 5px;
+}
+
+.gm-md em {
+    font-style: italic;
+    color: var(--shell-text-muted);
+}
+
+.gm-md code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.88em;
+    padding: 1px 6px;
+    border-radius: 6px;
+    background: var(--gm-code-bg);
+    border: 1px solid var(--shell-border);
+}
+
+.gm-md hr {
+    border: none;
+    border-top: 1px dashed var(--shell-border);
+    margin: 8px 0;
+}
+
+/* Trong phần Ý nghĩa / Cách chia / Ô đáp án Match: giữ gọn khoảng cách và không nền highlight quá đậm */
+.grammar-meaning .gm-md p,
+.grammar-formation .gm-md p,
+.gm-answer-text .gm-md p {
+    margin-bottom: 4px;
+}
+
+.grammar-formation .gm-md,
+.gm-answer-text .gm-md {
+    line-height: 1.48;
+}
+
+.grammar-formation .gm-md ul,
+.gm-answer-text .gm-md ul {
+    margin: 2px 0;
+    padding-left: 18px;
+}
+
+/* Bảng Markdown so sánh / phân biệt */
+.gm-md-table-wrap {
+    width: 100%;
+    overflow-x: auto;
+    margin: 8px 0;
+    border-radius: 11px;
+    border: 1px solid var(--shell-border);
+    background: var(--shell-surface);
+}
+
+.gm-md-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.84rem;
+    line-height: 1.48;
+    min-width: 380px;
+}
+
+.gm-md-table th,
+.gm-md-table td {
+    padding: 8px 11px;
+    border-bottom: 1px solid var(--shell-border);
+    border-right: 1px solid var(--shell-border);
+    text-align: left;
+    vertical-align: top;
+}
+
+.gm-md-table th:last-child,
+.gm-md-table td:last-child {
+    border-right: none;
+}
+
+.gm-md-table th {
+    background: var(--gm-table-head-bg);
+    color: var(--shell-text);
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+.gm-md-table tbody tr:nth-child(even) {
+    background: var(--gm-table-stripe);
+}
+
+.gm-md-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+/* Khi hộp thoại Dán mẫu AI đang mở: textarea rộng và thoáng dễ kiểm tra */
+.gm-paste-textarea {
+    min-height: 220px;
+    font-family: inherit;
+    font-size: 0.88rem;
+    line-height: 1.5;
+}
+
+@media (max-width: 768px) {
+    .gm-md-table {
+        font-size: 0.8rem;
+    }
+
+    .gm-md-table th,
+    .gm-md-table td {
+        padding: 7px 8px;
+    }
+}

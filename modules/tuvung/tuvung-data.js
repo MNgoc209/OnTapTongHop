@@ -63,25 +63,62 @@ export function saveVocabList(list) {
 }
 
 /**
- * Đồng bộ liên kết 2 chiều cho Đồng nghĩa / Trái nghĩa khi người dùng bật Switch 2 chiều
- * (Liên kết Ngữ pháp liên quan luôn là 1 chiều từ Từ vựng -> Ngữ pháp)
+ * Đồng bộ liên kết 2 chiều ĐỘC LẬP cho từng nhóm (Đồng nghĩa / Trái nghĩa):
+ * - Nếu syncSyn bật:
+ *   + Gắn ngược sourceId vào synonymIds của các từ đang chọn (synIds)
+ *   + Tự động GỠ sourceId khỏi synonymIds của các từ vừa bị xóa chip (có trong prevSynIds nhưng không còn trong synIds)
+ * - Nếu syncAnt bật:
+ *   + Tương tự cho antonymIds (gắn ngược & tự gỡ chiều ngược lại)
+ * (Liên kết Ngữ pháp liên quan luôn giữ 1 chiều từ Từ vựng -> Ngữ pháp)
  */
-export function syncBidirectionalLinks(list, sourceId, synIds = [], antIds = []) {
+export function syncBidirectionalLinks(
+  list,
+  sourceId,
+  {
+    synIds = [],
+    prevSynIds = [],
+    syncSyn = false,
+    antIds = [],
+    prevAntIds = [],
+    syncAnt = false
+  } = {}
+) {
+  if (!syncSyn && !syncAnt) return list;
+
   const synSet = new Set(synIds);
+  const removedSynSet = new Set(prevSynIds.filter((id) => !synSet.has(id)));
+
   const antSet = new Set(antIds);
+  const removedAntSet = new Set(prevAntIds.filter((id) => !antSet.has(id)));
 
   return list.map((item) => {
     if (item.id === sourceId) return item;
-    const nextSyn = Array.isArray(item.synonymIds) ? [...item.synonymIds] : [];
-    const nextAnt = Array.isArray(item.antonymIds) ? [...item.antonymIds] : [];
 
-    if (synSet.has(item.id) && !nextSyn.includes(sourceId)) {
-      nextSyn.push(sourceId);
+    let nextSyn = Array.isArray(item.synonymIds) ? [...item.synonymIds] : [];
+    let nextAnt = Array.isArray(item.antonymIds) ? [...item.antonymIds] : [];
+    let changed = false;
+
+    if (syncSyn) {
+      if (synSet.has(item.id) && !nextSyn.includes(sourceId)) {
+        nextSyn.push(sourceId);
+        changed = true;
+      } else if (removedSynSet.has(item.id) && nextSyn.includes(sourceId)) {
+        nextSyn = nextSyn.filter((id) => id !== sourceId);
+        changed = true;
+      }
     }
-    if (antSet.has(item.id) && !nextAnt.includes(sourceId)) {
-      nextAnt.push(sourceId);
+
+    if (syncAnt) {
+      if (antSet.has(item.id) && !nextAnt.includes(sourceId)) {
+        nextAnt.push(sourceId);
+        changed = true;
+      } else if (removedAntSet.has(item.id) && nextAnt.includes(sourceId)) {
+        nextAnt = nextAnt.filter((id) => id !== sourceId);
+        changed = true;
+      }
     }
-    return { ...item, synonymIds: nextSyn, antonymIds: nextAnt };
+
+    return changed ? { ...item, synonymIds: nextSyn, antonymIds: nextAnt } : item;
   });
 }
 

@@ -1,22 +1,20 @@
 import { Storage } from './storage.js';
 import { getReviewTimeStatus } from './srs.js';
 import { initUI } from './ui.js';
-
-// Nạp các module giao diện (sẽ tạo ở Chặng 2 & Chặng 3)
 import { HomeModule } from '../modules/home/home.js';
+import {
+  getVocabList,
+  getKanjiPracticeEligible
+} from '../modules/tuvung/tuvung-data.js';
 import { TuVungListModule } from '../modules/tuvung/tuvung-list.js';
 import { TuVungReadingModule } from '../modules/tuvung/tuvung-reading.js';
 import { TuVungReviewModule } from '../modules/tuvung/tuvung-review.js';
+import { getGrammarList } from '../modules/nguphap/nguphap-data.js';
 import { NguPhapListModule } from '../modules/nguphap/nguphap-list.js';
 import { NguPhapReviewModule } from '../modules/nguphap/nguphap-review.js';
 
-// Nạp hàm đọc dữ liệu để cập nhật số đếm trên Sidebar
-import { getVocabList, getKanjiPracticeEligible } from '../modules/tuvung/tuvung-data.js';
-import { getGrammarList } from '../modules/nguphap/nguphap-data.js';
-
-// Bản đồ 6 đường dẫn của ứng dụng
 const ROUTES = {
-  'home': HomeModule,
+  home: HomeModule,
   'tuvung-list': TuVungListModule,
   'tuvung-reading': TuVungReadingModule,
   'tuvung-review': TuVungReviewModule,
@@ -33,15 +31,13 @@ const overlay = document.getElementById('shell-overlay');
 const menuToggle = document.getElementById('shell-menu-toggle');
 const themeToggle = document.getElementById('shell-theme-toggle');
 const paletteButtons = document.querySelectorAll('[data-palette-btn]');
+const vocabFontButtons = document.querySelectorAll('[data-vocab-font-btn]');
 const brandIcon = document.getElementById('shell-brand-icon');
 const pillLabel = document.getElementById('shell-pill-label');
 
 let currentModule = null;
 let currentRoute = 'home';
 
-/**
- * Cập nhật tổng số từ vựng, số ngữ pháp và số từ đến giờ luyện đọc trên Sidebar
- */
 function updateSidebarCounts() {
   const vocab = getVocabList();
   const grammar = getGrammarList();
@@ -54,20 +50,23 @@ function updateSidebarCounts() {
   if (npBadge) npBadge.textContent = grammar.length;
 
   if (dueBadge) {
-    const dueCount = getKanjiPracticeEligible(vocab).filter((i) => getReviewTimeStatus(i).isDue).length;
+    const dueCount = getKanjiPracticeEligible(vocab).filter(
+      (i) => getReviewTimeStatus(i).isDue
+    ).length;
     dueBadge.textContent = dueCount;
     dueBadge.style.display = dueCount > 0 ? 'inline-block' : 'none';
   }
 }
 
-/**
- * Chuyển sang một trang con bất kỳ
- */
-function navigateTo(routeName) {
+function closeMobileMenu() {
+  sidebar.classList.remove('open');
+  overlay.classList.remove('open');
+}
+
+export function navigateTo(routeName) {
   currentRoute = routeName;
   const targetModule = ROUTES[routeName] || ROUTES.home;
 
-  // Dọn dẹp module cũ nếu có hàm unmount
   if (currentModule && typeof currentModule.unmount === 'function') {
     currentModule.unmount();
   }
@@ -77,40 +76,32 @@ function navigateTo(routeName) {
   targetModule.mount(appContent, navigateTo);
   currentModule = targetModule;
 
-  // Đánh dấu mục con đang chọn
   routeButtons.forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.route === routeName);
   });
 
-  // Đánh dấu mục cha và tự mở nhánh chứa trang đang xem
   parentGroups.forEach((group) => {
-    const hasActiveChild = Boolean(group.querySelector(`[data-route="${routeName}"]`));
+    const hasActiveChild = Boolean(
+      group.querySelector(`[data-route="${routeName}"]`)
+    );
     const parentBtn = group.querySelector('.shell-nav-parent');
-    parentBtn.classList.toggle('has-active', hasActiveChild);
+    if (parentBtn) parentBtn.classList.toggle('has-active', hasActiveChild);
     if (hasActiveChild) group.classList.add('open');
   });
 
   closeMobileMenu();
 }
 
-function closeMobileMenu() {
-  sidebar.classList.remove('open');
-  overlay.classList.remove('open');
-}
-
-/**
- * Áp dụng chế độ Sáng ('light') hoặc Tối ('dark')
- */
 function applyTheme(theme) {
   const safeTheme = theme === 'dark' ? 'dark' : 'light';
   document.documentElement.setAttribute('data-theme', safeTheme);
-  themeToggle.textContent = safeTheme === 'dark' ? '☀️ Chế độ Sáng' : '🌙 Chế độ Tối';
+  if (themeToggle) {
+    themeToggle.textContent =
+      safeTheme === 'dark' ? '☀️ Chế độ Sáng' : '🌙 Chế độ Tối';
+  }
   Storage.save('chung', 'theme', safeTheme);
 }
 
-/**
- * Áp dụng bộ màu Cầu vồng Pastel ('rainbow' - mặc định) hoặc Hồng Pastel ('pink')
- */
 function applyPalette(palette, shouldRerender = true) {
   const safePalette = palette === 'pink' ? 'pink' : 'rainbow';
   document.documentElement.setAttribute('data-palette', safePalette);
@@ -119,10 +110,15 @@ function applyPalette(palette, shouldRerender = true) {
     btn.classList.toggle('active', btn.dataset.paletteBtn === safePalette);
   });
 
-  brandIcon.textContent = safePalette === 'rainbow' ? '🌈' : '🌸';
-  pillLabel.textContent = safePalette === 'rainbow'
-    ? 'App Shell • Cầu vồng Pastel'
-    : 'App Shell • Hồng Pastel';
+  if (brandIcon) {
+    brandIcon.textContent = safePalette === 'rainbow' ? '🌈' : '🌸';
+  }
+  if (pillLabel) {
+    pillLabel.textContent =
+      safePalette === 'rainbow'
+        ? 'App Shell • Cầu vồng Pastel'
+        : 'App Shell • Hồng Pastel';
+  }
 
   Storage.save('chung', 'palette', safePalette);
 
@@ -131,7 +127,24 @@ function applyPalette(palette, shouldRerender = true) {
   }
 }
 
-// --- Gắn sự kiện tương tác ---
+/**
+ * Chỉnh cỡ chữ riêng cho khu vực Từ vựng:
+ * - 'sm' (A-): Cỡ gọn (cỡ gốc ban đầu)
+ * - 'md' (A):  Cỡ vừa (mặc định đã nâng thoáng dễ đọc)
+ * - 'lg' (A+): Cỡ lớn
+ */
+function applyVocabFont(size) {
+  const safeSize = ['sm', 'md', 'lg'].includes(size) ? size : 'md';
+  document.documentElement.setAttribute('data-vocab-font', safeSize);
+
+  vocabFontButtons.forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.vocabFontBtn === safeSize);
+  });
+
+  Storage.save('chung', 'vocab_font', safeSize);
+}
+
+// --- Gắn sự kiện điều hướng & giao diện ---
 routeButtons.forEach((btn) => {
   btn.addEventListener('click', () => navigateTo(btn.dataset.route));
 });
@@ -154,10 +167,15 @@ themeToggle.addEventListener('click', () => {
 });
 
 paletteButtons.forEach((btn) => {
-  btn.addEventListener('click', () => applyPalette(btn.dataset.paletteBtn, true));
+  btn.addEventListener('click', () =>
+    applyPalette(btn.dataset.paletteBtn, true)
+  );
 });
 
-// Tự động cập nhật số đếm Sidebar mỗi khi dữ liệu Từ vựng / Ngữ pháp thay đổi
+vocabFontButtons.forEach((btn) => {
+  btn.addEventListener('click', () => applyVocabFont(btn.dataset.vocabFontBtn));
+});
+
 window.addEventListener('ontap:data-changed', updateSidebarCounts);
 
 // --- Khởi chạy ứng dụng ---
@@ -165,4 +183,5 @@ initUI();
 updateSidebarCounts();
 applyTheme(Storage.load('chung', 'theme', 'light'));
 applyPalette(Storage.load('chung', 'palette', 'rainbow'), false);
+applyVocabFont(Storage.load('chung', 'vocab_font', 'md'));
 navigateTo('home');

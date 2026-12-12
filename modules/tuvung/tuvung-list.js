@@ -68,10 +68,11 @@ export const TuVungListModule = {
 
   /**
    * Vẽ khung cố định 1 lần duy nhất để giữ nguyên ô <input> tìm kiếm (sửa dứt điểm lỗi IME Kanji)
+   * Gắn class vocab-font-scope để nút A- / A / A+ chỉ đổi cỡ chữ riêng cho khu vực Từ vựng
    */
   renderShell() {
     this.container.innerHTML = `
-      <div id="view-tuvung-list">
+      <div id="view-tuvung-list" class="vocab-font-scope">
         <div class="list-toolbar">
           <div class="multi-search-box" id="tv-search-box">
             <span class="multi-search-icon" aria-hidden="true">🔍</span>
@@ -121,7 +122,6 @@ export const TuVungListModule = {
       searchInput.focus();
     });
 
-    // Theo dõi chuẩn sự kiện bộ gõ IME (tiếng Nhật / Telex) để không bao giờ ngắt giữa chừng
     searchInput.addEventListener('compositionstart', () => {
       this._isComposing = true;
     });
@@ -137,7 +137,6 @@ export const TuVungListModule = {
     });
 
     searchInput.addEventListener('keydown', (e) => {
-      // Tuyệt đối không can thiệp khi bộ gõ IME đang chuyển đổi Kanji / Kana
       if (e.isComposing || e.keyCode === 229 || this._isComposing) return;
 
       if (e.key === 'Enter') {
@@ -176,9 +175,6 @@ export const TuVungListModule = {
     });
   },
 
-  /**
-   * Thêm các từ khóa (đã tách theo dấu cách thường / dấu cách tiếng Nhật) vào danh sách chip
-   */
   addSearchTermsFromText(text) {
     const tokens = String(text || '')
       .split(/[\s\u3000]+/)
@@ -193,9 +189,6 @@ export const TuVungListModule = {
     });
   },
 
-  /**
-   * Xử lý khi người dùng nhập xong (hoặc gõ Space để tạo chip từ khóa riêng)
-   */
   handleSearchInput(inputEl) {
     const raw = inputEl.value;
     if (/[\s\u3000]/.test(raw)) {
@@ -296,88 +289,91 @@ export const TuVungListModule = {
         )
         .join('');
 
+    // Bọc trong .vocab-font-scope để cỡ chữ A- / A / A+ áp dụng đồng bộ cả khi Xem nhanh Từ vựng
     const bodyHtml = `
-      ${
-        this.qvHistoryStack.length > 0
-          ? `
-        <div>
-          <span class="qv-trail">
-            🧭 Đang xem dây chuyền (${this.qvHistoryStack.length + 1} bước)
-          </span>
-        </div>
-      `
-          : ''
-      }
-
-      <div class="qv-hero">
-        <div class="qv-top-row">
+      <div class="vocab-font-scope qv-vocab-scope">
+        ${
+          this.qvHistoryStack.length > 0
+            ? `
           <div>
-            ${
-              item.kanji
-                ? `<span class="qv-kanji">${escapeHTML(item.kanji)}</span>${item.reading ? `<span class="qv-reading">${escapeHTML(item.reading)}</span>` : ''}`
-                : `<span class="qv-kanji">${escapeHTML(item.reading)}</span>`
-            }
-            ${item.pos ? `<div class="vocab-pos" style="margin-top: 4px;">${escapeHTML(item.pos)}</div>` : ''}
+            <span class="qv-trail">
+              🧭 Đang xem dây chuyền (${this.qvHistoryStack.length + 1} bước)
+            </span>
           </div>
-          <div>${renderLevelBadge(item.level)}</div>
+        `
+            : ''
+        }
+
+        <div class="qv-hero">
+          <div class="qv-top-row">
+            <div>
+              ${
+                item.kanji
+                  ? `<span class="qv-kanji">${escapeHTML(item.kanji)}</span>${item.reading ? `<span class="qv-reading">${escapeHTML(item.reading)}</span>` : ''}`
+                  : `<span class="qv-kanji">${escapeHTML(item.reading)}</span>`
+              }
+              ${item.pos ? `<div class="vocab-pos" style="margin-top: 4px;">${escapeHTML(item.pos)}</div>` : ''}
+            </div>
+            <div>${renderLevelBadge(item.level)}</div>
+          </div>
+
+          <div class="vocab-meaning" style="margin-top: 10px; font-weight: 600;">
+            ${escapeHTML(item.meaning)}
+          </div>
+
+          <div class="study-meta-row">
+            <span class="review-timer ${timeStatus.cls}">${timeStatus.text}</span>
+            ${renderWrongBadge(item)}
+          </div>
         </div>
 
-        <div class="vocab-meaning" style="margin-top: 10px; font-weight: 600;">
-          ${escapeHTML(item.meaning)}
-        </div>
+        ${
+          item.extra
+            ? `
+          <div class="detail-box extra">
+            <div class="detail-title">💡 Cụm từ</div>
+            <div class="multiline-text">${escapeHTML(item.extra)}</div>
+          </div>
+        `
+            : ''
+        }
 
-        <div class="study-meta-row">
-          <span class="review-timer ${timeStatus.cls}">${timeStatus.text}</span>
-          ${renderWrongBadge(item)}
-        </div>
+        ${
+          synLinked.length > 0 || item.synonyms
+            ? `
+          <div class="detail-box syn">
+            <div class="detail-title">≈ Đồng nghĩa</div>
+            ${synLinked.length > 0 ? `<div class="link-chip-row">${renderQvVocabChips(synLinked, 'syn')}</div>` : ''}
+            ${item.synonyms ? `<div class="multiline-text">${escapeHTML(item.synonyms)}</div>` : ''}
+          </div>
+        `
+            : ''
+        }
+
+        ${
+          antLinked.length > 0 || item.antonyms
+            ? `
+          <div class="detail-box ant">
+            <div class="detail-title">⇄ Trái nghĩa</div>
+            ${antLinked.length > 0 ? `<div class="link-chip-row">${renderQvVocabChips(antLinked, 'ant')}</div>` : ''}
+            ${item.antonyms ? `<div class="multiline-text">${escapeHTML(item.antonyms)}</div>` : ''}
+          </div>
+        `
+            : ''
+        }
+
+        ${
+          gramLinked.length > 0 || item.relatedGrammar
+            ? `
+          <div class="detail-box gram">
+            <div class="detail-title">📘 Ngữ pháp liên quan</div>
+            ${gramLinked.length > 0 ? `<div class="link-chip-row">${renderQvGrammarChips(gramLinked)}</div>` : ''}
+            ${item.relatedGrammar ? `<div class="multiline-text">${escapeHTML(item.relatedGrammar)}</div>` : ''}
+          </div>
+        `
+            : ''
+        }
       </div>
-
-      ${
-        item.extra
-          ? `
-        <div class="detail-box extra">
-          <div class="detail-title">💡 Cụm từ</div>
-          <div class="multiline-text">${escapeHTML(item.extra)}</div>
-        </div>
-      `
-          : ''
-      }
-
-      ${
-        synLinked.length > 0 || item.synonyms
-          ? `
-        <div class="detail-box syn">
-          <div class="detail-title">≈ Đồng nghĩa</div>
-          ${synLinked.length > 0 ? `<div class="link-chip-row">${renderQvVocabChips(synLinked, 'syn')}</div>` : ''}
-          ${item.synonyms ? `<div class="multiline-text">${escapeHTML(item.synonyms)}</div>` : ''}
-        </div>
-      `
-          : ''
-      }
-
-      ${
-        antLinked.length > 0 || item.antonyms
-          ? `
-        <div class="detail-box ant">
-          <div class="detail-title">⇄ Trái nghĩa</div>
-          ${antLinked.length > 0 ? `<div class="link-chip-row">${renderQvVocabChips(antLinked, 'ant')}</div>` : ''}
-          ${item.antonyms ? `<div class="multiline-text">${escapeHTML(item.antonyms)}</div>` : ''}
-        </div>
-      `
-          : ''
-      }
-
-      ${
-        gramLinked.length > 0 || item.relatedGrammar
-          ? `
-        <div class="detail-box gram">
-          <div class="detail-title">📘 Ngữ pháp liên quan</div>
-          ${gramLinked.length > 0 ? `<div class="link-chip-row">${renderQvGrammarChips(gramLinked)}</div>` : ''}
-          ${item.relatedGrammar ? `<div class="multiline-text">${escapeHTML(item.relatedGrammar)}</div>` : ''}
-        </div>
-      `
-          : ''
-      }
     `;
 
     openQuickViewModal({
@@ -416,6 +412,7 @@ export const TuVungListModule = {
 
   /**
    * Xem nhanh mẫu Ngữ pháp được gắn ở mục "📘 Ngữ pháp liên quan" trên thẻ Từ vựng
+   * (Không gắn .vocab-font-scope để giữ đúng cỡ chữ gốc của Ngữ pháp)
    */
   renderGrammarQuickView(grammarId) {
     const allGrammar = getGrammarList();
@@ -467,6 +464,7 @@ export const TuVungListModule = {
             <div class="vocab-head" style="margin-bottom: 6px;">
               <span class="qv-kanji">${escapeHTML(item.pattern)}</span>
               ${item.group ? `<span class="grammar-group-badge">${escapeHTML(item.group)}</span>` : ''}
+              ${item.levelStyle ? `<span class="grammar-style-badge">${escapeHTML(item.levelStyle)}</span>` : ''}
             </div>
           </div>
           <div>${renderLevelBadge(item.level)}</div>
@@ -498,8 +496,19 @@ export const TuVungListModule = {
         item.usage
           ? `
         <div class="detail-box extra">
-          <div class="detail-title">💡 Cách dùng / Lưu ý</div>
+          <div class="detail-title">💡 Ngữ cảnh &amp; Sắc thái</div>
           <div class="multiline-text">${escapeHTML(item.usage)}</div>
+        </div>
+      `
+          : ''
+      }
+
+      ${
+        item.caution
+          ? `
+        <div class="detail-box caution">
+          <div class="detail-title">⚠️ Lưu ý tránh sai / Ràng buộc vế sau</div>
+          <div class="multiline-text">${escapeHTML(item.caution)}</div>
         </div>
       `
           : ''
@@ -535,6 +544,17 @@ export const TuVungListModule = {
           <div class="detail-title">≈ Mẫu tương tự</div>
           ${simLinked.length > 0 ? `<div class="link-chip-row">${renderQvGrammarChips(simLinked, 'sim')}</div>` : ''}
           ${item.similar ? `<div class="multiline-text">${escapeHTML(item.similar)}</div>` : ''}
+        </div>
+      `
+          : ''
+      }
+
+      ${
+        item.passage
+          ? `
+        <div class="detail-box passage">
+          <div class="detail-title">📰 Đoạn văn mẫu thực tế</div>
+          <div class="multiline-text">${escapeHTML(item.passage)}</div>
         </div>
       `
           : ''
@@ -635,8 +655,12 @@ export const TuVungListModule = {
       wrongCount: 0
     };
 
-    const selectedSynIds = [...(item.synonymIds || [])].filter((id) => vocabMap.has(id));
-    const selectedAntIds = [...(item.antonymIds || [])].filter((id) => vocabMap.has(id));
+    // Lưu bản gốc lúc mở form để nếu bật 2 chiều & bấm gỡ × thì tự gỡ luôn chiều ngược lại
+    const initialSynIds = [...(item.synonymIds || [])].filter((id) => vocabMap.has(id));
+    const initialAntIds = [...(item.antonymIds || [])].filter((id) => vocabMap.has(id));
+
+    const selectedSynIds = [...initialSynIds];
+    const selectedAntIds = [...initialAntIds];
     const selectedGrammarIds = [...(item.relatedGrammarIds || [])].filter((id) =>
       grammarMap.has(id)
     );
@@ -707,12 +731,23 @@ export const TuVungListModule = {
           <textarea class="form-textarea" name="extra" placeholder="Nhập các cụm từ hay đi kèm, collocation, câu ví dụ ngắn...">${escapeHTML(item.extra)}</textarea>
         </div>
 
+        <!-- ĐỒNG NGHĨA + CÔNG TẮC 2 CHIỀU ĐỘC LẬP -->
         <div class="form-field">
           <label class="form-label">
             <span>≈ Đồng nghĩa</span>
-            <span class="form-hint">Liên kết từ trong kho &amp;/hoặc gõ ghi chú tự do</span>
+            <span class="form-hint">Liên kết từ trong kho &amp;/hoặc ghi chú tự do</span>
           </label>
           <div class="link-picker-box syn" data-picker="syn">
+            <div class="picker-inline-switch">
+              <div class="switch-info">
+                <span class="switch-title">🔁 Liên kết 2 chiều Đồng nghĩa</span>
+                <span class="switch-desc">Bật để tự gắn ngược &amp; tự gỡ chiều ngược khi xóa chip ×</span>
+              </div>
+              <label class="toggle-switch toggle-switch-sm" title="Bật/tắt liên kết 2 chiều riêng cho Đồng nghĩa">
+                <input type="checkbox" name="bidirectionalSyn" value="1">
+                <span class="toggle-slider"></span>
+              </label>
+            </div>
             <div class="link-chip-row" id="picker-chips-syn"></div>
             <div class="picker-search-wrap">
               <input
@@ -728,12 +763,23 @@ export const TuVungListModule = {
           </div>
         </div>
 
+        <!-- TRÁI NGHĨA + CÔNG TẮC 2 CHIỀU ĐỘC LẬP -->
         <div class="form-field">
           <label class="form-label">
             <span>⇄ Trái nghĩa</span>
-            <span class="form-hint">Liên kết từ trong kho &amp;/hoặc gõ ghi chú tự do</span>
+            <span class="form-hint">Liên kết từ trong kho &amp;/hoặc ghi chú tự do</span>
           </label>
           <div class="link-picker-box ant" data-picker="ant">
+            <div class="picker-inline-switch">
+              <div class="switch-info">
+                <span class="switch-title">🔁 Liên kết 2 chiều Trái nghĩa</span>
+                <span class="switch-desc">Bật để tự gắn ngược &amp; tự gỡ chiều ngược khi xóa chip ×</span>
+              </div>
+              <label class="toggle-switch toggle-switch-sm" title="Bật/tắt liên kết 2 chiều riêng cho Trái nghĩa">
+                <input type="checkbox" name="bidirectionalAnt" value="1">
+                <span class="toggle-slider"></span>
+              </label>
+            </div>
             <div class="link-chip-row" id="picker-chips-ant"></div>
             <div class="picker-search-wrap">
               <input
@@ -747,17 +793,6 @@ export const TuVungListModule = {
             </div>
             <textarea class="form-textarea" style="min-height: 58px;" name="antonyms" placeholder="Ghi chú trái nghĩa tự do (Enter xuống dòng)...">${escapeHTML(item.antonyms)}</textarea>
           </div>
-        </div>
-
-        <div class="bidirectional-switch-box">
-          <div class="switch-info">
-            <span class="switch-title">🔁 Tự động liên kết 2 chiều (Đồng / Trái nghĩa)</span>
-            <span class="switch-desc">Mặc định tắt (1 chiều). Bật để các từ Đồng/Trái nghĩa được chọn tự gắn ngược lại từ này.</span>
-          </div>
-          <label class="toggle-switch" title="Bật/tắt liên kết 2 chiều">
-            <input type="checkbox" name="bidirectional" value="1">
-            <span class="toggle-slider"></span>
-          </label>
         </div>
 
         <!-- MỤC CUỐI: NGỮ PHÁP LIÊN QUAN (1 CHIỀU TỪ TỪ VỰNG -> NGỮ PHÁP) -->
@@ -995,7 +1030,9 @@ export const TuVungListModule = {
           ? calcNextReviewAt(newLevel)
           : item.nextReviewAt;
         const resetWrong = formData.get('resetWrong') === '1';
-        const isBidirectional = formData.get('bidirectional') === '1';
+
+        const syncSyn = formData.get('bidirectionalSyn') === '1';
+        const syncAnt = formData.get('bidirectionalAnt') === '1';
 
         let list = getVocabList();
         const payload = {
@@ -1025,27 +1062,33 @@ export const TuVungListModule = {
           list.push(payload);
         }
 
-        if (isBidirectional && (selectedSynIds.length > 0 || selectedAntIds.length > 0)) {
-          list = syncBidirectionalLinks(list, payload.id, selectedSynIds, selectedAntIds);
+        if (syncSyn || syncAnt) {
+          list = syncBidirectionalLinks(list, payload.id, {
+            synIds: selectedSynIds,
+            prevSynIds: initialSynIds,
+            syncSyn,
+            antIds: selectedAntIds,
+            prevAntIds: initialAntIds,
+            syncAnt
+          });
         }
 
         saveVocabList(list);
         closeCrudModal();
 
+        const syncNotes = [];
+        if (syncSyn) syncNotes.push('2 chiều Đồng nghĩa');
+        if (syncAnt) syncNotes.push('2 chiều Trái nghĩa');
+        const syncSuffix = syncNotes.length > 0 ? ` (${syncNotes.join(' · ')})` : '';
+
         if (isEdit) {
           showToast(
             resetWrong
-              ? 'Đã cập nhật & đặt lại số lần sai!'
-              : isBidirectional
-                ? 'Đã cập nhật từ vựng (đồng bộ liên kết 2 chiều)!'
-                : 'Đã cập nhật từ vựng!'
+              ? `Đã cập nhật & đặt lại số lần sai${syncSuffix}!`
+              : `Đã cập nhật từ vựng${syncSuffix}!`
           );
         } else {
-          showToast(
-            isBidirectional
-              ? 'Đã thêm từ vựng mới vào cuối danh sách (liên kết 2 chiều)!'
-              : 'Đã thêm từ vựng mới vào cuối danh sách!'
-          );
+          showToast(`Đã thêm từ vựng mới vào cuối danh sách${syncSuffix}!`);
         }
 
         this.renderDynamic();
@@ -1054,8 +1097,7 @@ export const TuVungListModule = {
   },
 
   /**
-   * Chỉ cập nhật các vùng dữ liệu động (chip tìm kiếm, nút thanh công cụ, bộ lọc Lv và danh sách thẻ)
-   * => Ô <input> tìm kiếm luôn giữ nguyên trạng thái focus & bộ gõ IME
+   * Chỉ cập nhật các vùng dữ liệu động để giữ nguyên focus & bộ gõ IME của ô tìm kiếm
    */
   renderDynamic() {
     if (!this.container) return;
@@ -1068,7 +1110,6 @@ export const TuVungListModule = {
       if (!vocabMap.has(id)) this.selectedIds.delete(id);
     }
 
-    // Tổng hợp toàn bộ từ khóa đang tìm (gồm các chip đã chốt + chữ đang gõ dở)
     const draftTerm = this.searchQuery.trim();
     const activeTerms = [
       ...this.searchTerms,

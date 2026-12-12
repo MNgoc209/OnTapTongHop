@@ -1,9 +1,45 @@
 <!doctype html>
-<html lang="vi">
+<html lang="vi" data-palette="rainbow" data-theme="light" data-vocab-font="md">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Ôn Tập Tổng Hợp</title>
+
+    <!-- Áp dụng ngay Theme / Bộ màu / Cỡ chữ đã lưu TRƯỚC KHI trình duyệt vẽ giao diện (hết nháy màu Hồng) -->
+    <script>
+      (function () {
+        try {
+          function readStored(exactKey, suffix, fallback) {
+            var raw = localStorage.getItem(exactKey);
+            if (raw !== null) return JSON.parse(raw);
+            for (var i = 0; i < localStorage.length; i++) {
+              var k = localStorage.key(i);
+              if (k && k.endsWith(suffix)) {
+                var val = localStorage.getItem(k);
+                if (val !== null) return JSON.parse(val);
+              }
+            }
+            return fallback;
+          }
+
+          var palette = readStored('ontap_tonghop_chung_palette', '_chung_palette', 'rainbow');
+          var theme = readStored('ontap_tonghop_chung_theme', '_chung_theme', 'light');
+          var vocabFont = readStored('ontap_tonghop_chung_vocab_font', '_chung_vocab_font', 'md');
+
+          var root = document.documentElement;
+          root.setAttribute('data-palette', palette === 'pink' ? 'pink' : 'rainbow');
+          root.setAttribute('data-theme', theme === 'dark' ? 'dark' : 'light');
+          root.setAttribute(
+            'data-vocab-font',
+            ['sm', 'md', 'lg'].indexOf(vocabFont) !== -1 ? vocabFont : 'md'
+          );
+        } catch (err) {
+          document.documentElement.setAttribute('data-palette', 'rainbow');
+          document.documentElement.setAttribute('data-theme', 'light');
+          document.documentElement.setAttribute('data-vocab-font', 'md');
+        }
+      })();
+    </script>
 
     <!-- Tải phông chữ Quicksand bo tròn mềm mại cho bộ màu Cầu vồng Pastel -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -36,7 +72,7 @@
             <span class="shell-nav-label">🏠 Trang chủ</span>
           </button>
 
-          <!-- Nhóm Cha - Con: Từ vựng (Đã tách riêng Luyện đọc & Ôn tập) -->
+          <!-- Nhóm Cha - Con: Từ vựng -->
           <div class="shell-nav-group open" data-group="tuvung">
             <button
               class="shell-nav-parent"
@@ -88,7 +124,7 @@
           </div>
         </nav>
 
-        <!-- Chọn bộ màu (Mặc định Cầu vồng) & Sáng/Tối -->
+        <!-- Chọn bộ màu, cỡ chữ Từ vựng (A- / A / A+) & Sáng/Tối -->
         <div class="shell-footer">
           <span class="shell-palette-label">Chọn bộ màu</span>
           <div class="shell-palette-group">
@@ -99,6 +135,35 @@
               🌈 Cầu vồng
             </button>
           </div>
+
+          <span class="shell-palette-label">Cỡ chữ Từ vựng</span>
+          <div class="shell-font-group" role="group" aria-label="Chỉnh cỡ chữ Từ vựng">
+            <button
+              type="button"
+              class="shell-font-btn"
+              data-vocab-font-btn="sm"
+              title="Cỡ chữ gọn (cỡ gốc)"
+            >
+              A-
+            </button>
+            <button
+              type="button"
+              class="shell-font-btn active"
+              data-vocab-font-btn="md"
+              title="Cỡ chữ vừa (mặc định đã nâng thoáng)"
+            >
+              A
+            </button>
+            <button
+              type="button"
+              class="shell-font-btn"
+              data-vocab-font-btn="lg"
+              title="Cỡ chữ lớn (rất dễ đọc)"
+            >
+              A+
+            </button>
+          </div>
+
           <button class="shell-theme-btn" id="shell-theme-toggle">
             🌙 Chế độ Tối
           </button>
