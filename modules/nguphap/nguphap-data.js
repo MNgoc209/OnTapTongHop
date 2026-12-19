@@ -133,7 +133,8 @@ export function stripFurigana(text = '') {
  * Định dạng inline Markdown an toàn (đã escape HTML trước khi chuyển đổi):
  * - `code` -> <code class="gm-md-code">...</code>
  * - **bold** -> <strong class="gm-md-bold">...</strong>
- * - *italic* -> <em>...</em>
+ * - *italic* -> <em class="gm-md-em">...</em>
+ * - <br> -> xuống dòng an toàn (hữu ích trong các ô bảng Markdown)
  */
 export function formatInlineMarkdown(rawText = '') {
   let html = escapeHTML(rawText);
@@ -145,6 +146,9 @@ export function formatInlineMarkdown(rawText = '') {
     codeTokens.push(`<code class="gm-md-code">${code}</code>`);
     return `\u0000CODE${idx}\u0000`;
   });
+
+  // Cho phép thẻ <br> / <br/> an toàn để xuống dòng ngay trong ô bảng phân biệt
+  html = html.replace(/&lt;br\s*\/?&gt;/gi, '<br>');
 
   // In đậm **...**
   html = html.replace(/\*\*([^*\n]+?)\*\*/g, '<strong class="gm-md-bold">$1</strong>');
@@ -184,7 +188,8 @@ function isMdTableRow(line) {
  * Render Markdown gọn nhẹ & an toàn cho nội dung Ngữ pháp:
  * - Hỗ trợ Bảng Markdown (| Mẫu câu | Sắc thái | Điểm khác biệt |)
  * - Hỗ trợ in đậm **...**, in nghiêng *...*, inline `code`
- * - Hỗ trợ danh sách gạch đầu dòng `- ` gọn gàng, không làm hỏng văn bản thường cũ
+ * - Hỗ trợ danh sách gạch đầu dòng `- ` gọn gàng
+ * - Giữ nguyên từng dòng trống khi người dùng nhấn Enter tạo khoảng cách (ở Cách chia, Ý nghĩa, Ví dụ...)
  */
 export function renderGrammarMarkdown(rawText = '') {
   const text = String(rawText || '').replace(/\r\n?/g, '\n').trim();
@@ -231,10 +236,10 @@ export function renderGrammarMarkdown(rawText = '') {
       continue;
     }
 
-    // 2. Dòng trống -> tạo khoảng thở nhẹ giữa các đoạn
+    // 2. Dòng trống -> giữ đúng từng dòng trống người dùng bấm Enter để tạo khoảng cách rõ ràng
     if (lines[i].trim() === '') {
-      if (blocks.length > 0 && blocks[blocks.length - 1] !== '<div class="gm-md-spacer"></div>') {
-        blocks.push('<div class="gm-md-spacer"></div>');
+      if (blocks.length > 0) {
+        blocks.push('<div class="gm-md-spacer" aria-hidden="true"></div>');
       }
       i++;
       continue;

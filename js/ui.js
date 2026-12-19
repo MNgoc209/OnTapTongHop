@@ -183,27 +183,37 @@ export function enhanceSelects(rootEl) {
 }
 
 /**
- * Mở menu Pastel đổi nhanh Cấp độ (Lv 0 -> Lv 9 ★) ngay tại huy hiệu Lv trên danh sách
+ * Mở menu Pastel đổi nhanh Cấp độ (Lv 0 -> Lv 9 ★)
+ * - Đổi 1 thẻ: truyền currentLevel là số 0..9
+ * - Đổi hàng loạt nhiều thẻ: truyền currentLevel = null kèm options { title, align: 'left' }
  */
-export function openQuickLevelMenu(anchorEl, currentLevel, onSelectLevel) {
+export function openQuickLevelMenu(
+  anchorEl,
+  currentLevel,
+  onSelectLevel,
+  options = {}
+) {
   if (!anchorEl) return;
 
-  // Bấm lại vào chính huy hiệu đang mở sẽ đóng menu
+  // Bấm lại vào chính nút đang mở sẽ đóng menu
   if (activeCustomSelect && activeCustomSelect.trigger === anchorEl) {
     closeAllCustomSelects();
     return;
   }
 
   closeAllCustomSelects();
-  const curLv = clampLevel(currentLevel);
+  const hasCurrent = currentLevel !== null && currentLevel !== undefined;
+  const curLv = hasCurrent ? clampLevel(currentLevel) : null;
+  const headingText = options.title || '⚡ Đổi nhanh cấp độ';
+  const allowSame = Boolean(options.allowSame) || !hasCurrent;
 
   const menu = document.createElement('div');
   menu.className = 'custom-select-menu quick-level-menu';
   menu.setAttribute('role', 'listbox');
-  menu.innerHTML = `<div class="quick-level-menu-head">⚡ Đổi nhanh cấp độ</div>`;
+  menu.innerHTML = `<div class="quick-level-menu-head">${escapeHTML(headingText)}</div>`;
 
   LEVEL_CONFIG.forEach((cfg) => {
-    const isCurrent = cfg.lv === curLv;
+    const isCurrent = hasCurrent && cfg.lv === curLv;
     const badgeText = cfg.lv === 9 ? 'Lv 9 ★' : `Lv ${cfg.lv}`;
     const desc = cfg.label.includes('—')
       ? cfg.label.split('—').slice(1).join('—').trim()
@@ -225,7 +235,7 @@ export function openQuickLevelMenu(anchorEl, currentLevel, onSelectLevel) {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
       closeAllCustomSelects();
-      if (cfg.lv !== curLv && typeof onSelectLevel === 'function') {
+      if ((allowSame || cfg.lv !== curLv) && typeof onSelectLevel === 'function') {
         onSelectLevel(cfg.lv);
       }
     });
@@ -235,12 +245,14 @@ export function openQuickLevelMenu(anchorEl, currentLevel, onSelectLevel) {
 
   document.body.appendChild(menu);
 
-  // Định vị bám sát góc phải huy hiệu Lv, tự mở lên trên nếu sát mép dưới màn hình
+  // Định vị bám sát nút kích hoạt, tự mở lên trên nếu sát mép dưới màn hình
   const rect = anchorEl.getBoundingClientRect();
   const menuWidth = Math.min(280, window.innerWidth - 24);
+  const preferredLeft =
+    options.align === 'left' ? rect.left : rect.right - menuWidth;
   const left = Math.max(
     12,
-    Math.min(rect.right - menuWidth, window.innerWidth - menuWidth - 12)
+    Math.min(preferredLeft, window.innerWidth - menuWidth - 12)
   );
   const spaceBelow = window.innerHeight - rect.bottom - 14;
   const spaceAbove = rect.top - 14;

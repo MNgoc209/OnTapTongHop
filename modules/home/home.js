@@ -15,10 +15,122 @@ import { getGrammarList } from '../nguphap/nguphap-data.js';
 import { NguPhapListModule } from '../nguphap/nguphap-list.js';
 import { NguPhapReviewModule } from '../nguphap/nguphap-review.js';
 
+/**
+ * Tạo SVG cây thông Noel màu hồng pastel hiển thị trong thẻ Chào mừng
+ * (Tự đổi sắc độ giữa Tuyết hồng / Noel kẹo và Sáng / Tối qua biến CSS)
+ */
+function renderPinkChristmasTreeSVG(palette) {
+  const isBerry = palette === 'xmas-berry';
+
+  return `
+    <div class="home-xmas-tree-wrap" aria-hidden="true">
+      <svg viewBox="0 0 120 146" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <!-- Bóng tuyết dưới gốc -->
+        <ellipse cx="60" cy="136" rx="38" ry="7.5" fill="var(--xmas-tree-snow)" opacity="0.92" />
+        <!-- Thân cây -->
+        <rect x="52" y="114" width="16" height="20" rx="5" fill="var(--xmas-tree-trunk)" />
+
+        <!-- Tầng tán dưới cùng -->
+        <path
+          d="M60 66 C46 84 26 101 16 116 C25 122 35 122 42 117 C49 123 55 123 60 118 C65 123 71 123 78 117 C85 122 95 122 104 116 C94 101 74 84 60 66 Z"
+          fill="var(--xmas-tree-tier-3)"
+        />
+        <path
+          d="M20 113 C28 119 35 118 42 114 C49 120 55 119 60 115 C65 119 71 120 78 114 C85 118 92 119 100 113"
+          stroke="var(--xmas-tree-snow)"
+          stroke-width="3.6"
+          stroke-linecap="round"
+        />
+
+        <!-- Tầng tán giữa -->
+        <path
+          d="M60 42 C48 58 33 74 24 89 C32 95 40 94 46 89 C52 95 57 95 60 90 C63 95 68 95 74 89 C80 94 88 95 96 89 C87 74 72 58 60 42 Z"
+          fill="var(--xmas-tree-tier-2)"
+        />
+        <path
+          d="M27 86 C34 91 40 91 46 87 C52 92 57 92 60 88 C63 92 68 92 74 87 C80 91 86 91 93 86"
+          stroke="var(--xmas-tree-snow)"
+          stroke-width="3.2"
+          stroke-linecap="round"
+        />
+
+        <!-- Tầng tán đỉnh -->
+        <path
+          d="M60 20 C51 35 40 50 33 63 C40 68 47 67 52 63 C56 67 64 67 68 63 C73 67 80 68 87 63 C80 50 69 35 60 20 Z"
+          fill="var(--xmas-tree-tier-1)"
+        />
+        <path
+          d="M36 60 C42 64 48 64 52 61 C57 65 63 65 68 61 C72 64 78 64 84 60"
+          stroke="var(--xmas-tree-snow)"
+          stroke-width="2.8"
+          stroke-linecap="round"
+        />
+
+        <!-- Ngôi sao đỉnh cây -->
+        <path
+          d="M60 5 L63.5 13 L72 13.8 L65.5 19.4 L67.4 27.6 L60 23.2 L52.6 27.6 L54.5 19.4 L48 13.8 L56.5 13 Z"
+          fill="var(--xmas-tree-star)"
+        />
+
+        <!-- Dây kim tuyến chấm bi mềm mại -->
+        <path
+          d="M42 54 Q60 62 78 54 M34 80 Q60 91 86 80 M28 106 Q60 117 92 106"
+          stroke="var(--xmas-tree-snow)"
+          stroke-width="2"
+          stroke-dasharray="2 5.5"
+          stroke-linecap="round"
+        />
+
+        <!-- Nơ xinh giữa cây -->
+        <g transform="translate(60 70)">
+          <ellipse cx="-6.5" cy="0" rx="6.5" ry="4" transform="rotate(-18 -6.5 0)" fill="var(--xmas-tree-ribbon)" />
+          <ellipse cx="6.5" cy="0" rx="6.5" ry="4" transform="rotate(18 6.5 0)" fill="var(--xmas-tree-ribbon)" />
+          <circle cx="0" cy="0" r="2.8" fill="var(--xmas-tree-snow)" />
+        </g>
+
+        <!-- Quả châu trang trí -->
+        <circle cx="49" cy="49" r="3.6" fill="var(--xmas-tree-orn-1)" />
+        <circle cx="71" cy="51" r="3.2" fill="var(--xmas-tree-orn-2)" />
+        <circle cx="42" cy="79" r="4" fill="var(--xmas-tree-orn-2)" />
+        <circle cx="77" cy="78" r="4.2" fill="var(--xmas-tree-orn-1)" />
+        <circle cx="38" cy="105" r="4.4" fill="var(--xmas-tree-orn-1)" />
+        <circle cx="61" cy="102" r="4" fill="var(--xmas-tree-star)" />
+        <circle cx="83" cy="106" r="4.4" fill="var(--xmas-tree-orn-2)" />
+
+        ${
+          isBerry
+            ? `
+          <!-- Chi tiết kẹo gậy & nơ mint nhỏ cho theme Noel kẹo -->
+          <path
+            d="M92 92 C92 85 101 85 101 91 L101 108"
+            stroke="#ff6c9e"
+            stroke-width="4.2"
+            stroke-linecap="round"
+          />
+          <path
+            d="M92 92 C92 85 101 85 101 91 L101 108"
+            stroke="#ffffff"
+            stroke-width="4.2"
+            stroke-dasharray="3 4"
+            stroke-linecap="round"
+          />
+        `
+            : `
+          <!-- Điểm sao tuyết lấp lánh cho theme Tuyết hồng -->
+          <circle cx="24" cy="44" r="2.2" fill="var(--xmas-tree-snow)" opacity="0.9" />
+          <circle cx="96" cy="48" r="2.6" fill="var(--xmas-tree-orn-2)" opacity="0.85" />
+          <circle cx="98" cy="76" r="2" fill="var(--xmas-tree-snow)" opacity="0.85" />
+        `
+        }
+      </svg>
+    </div>
+  `;
+}
+
 export const HomeModule = {
   title: 'Trang chủ - Thống kê học tập',
-  distTab: 'vocab',  // 'vocab' | 'grammar'
-  leechTab: 'all',   // 'all' | 'vocab' | 'grammar'
+  distTab: 'vocab', // 'vocab' | 'grammar'
+  leechTab: 'all', // 'all' | 'vocab' | 'grammar'
 
   mount(container, navigateTo) {
     this.container = container;
@@ -31,8 +143,18 @@ export const HomeModule = {
 
     const vocabList = getVocabList();
     const grammarList = getGrammarList();
-    const isRainbow =
-      document.documentElement.getAttribute('data-palette') === 'rainbow';
+    const palette =
+      document.documentElement.getAttribute('data-palette') || 'rainbow';
+    const isXmas = palette === 'xmas-snow' || palette === 'xmas-berry';
+
+    const welcomeHeading =
+      palette === 'xmas-snow'
+        ? 'Giáng sinh Tuyết hồng vui vẻ! ❄️🎄'
+        : palette === 'xmas-berry'
+          ? 'Berry Christmas ngọt ngào! 🍓🎄'
+          : palette === 'rainbow'
+            ? 'Chào mừng trở lại! 🌈☁️'
+            : 'Chào mừng trở lại! 🌸';
 
     const dueVocab = getKanjiPracticeEligible(vocabList).filter(
       (i) => getReviewTimeStatus(i).isDue
@@ -97,12 +219,15 @@ export const HomeModule = {
     this.container.innerHTML = `
       <div id="view-home">
         <div class="shell-card-soft">
-          <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;">
-            <div>
-              <h2 style="margin: 0 0 6px;">Chào mừng trở lại! ${isRainbow ? '🌈☁️' : '🌸'}</h2>
-              <p style="color: var(--shell-text-muted); margin: 0; font-size: 0.92rem;">
-                SRS tối đa <strong>15 ngày</strong> · Mục sai từ <strong>${LEECH_THRESHOLD} lần</strong> sẽ tự đưa vào nhóm <strong>⚠️ Hay sai</strong> để củng cố.
-              </p>
+          <div class="home-welcome-row">
+            <div class="home-welcome-lead">
+              ${isXmas ? renderPinkChristmasTreeSVG(palette) : ''}
+              <div>
+                <h2 style="margin: 0 0 6px;">${welcomeHeading}</h2>
+                <p style="color: var(--shell-text-muted); margin: 0; font-size: 0.92rem;">
+                  SRS tối đa <strong>15 ngày</strong> · Mục sai từ <strong>${LEECH_THRESHOLD} lần</strong> sẽ tự đưa vào nhóm <strong>⚠️ Hay sai</strong> để củng cố.
+                </p>
+              </div>
             </div>
             <div style="display: flex; gap: 8px; flex-wrap: wrap;">
               <button class="shell-action-btn" id="home-quick-reading">⌨️ Luyện đọc</button>
@@ -355,7 +480,12 @@ export const HomeModule = {
     const filterLeechBtn = this.container.querySelector('#home-filter-leech');
     if (filterLeechBtn) {
       filterLeechBtn.addEventListener('click', () => {
-        if (this.leechTab === 'grammar' || (this.leechTab === 'all' && leechVocab.length === 0 && leechGrammar.length > 0)) {
+        if (
+          this.leechTab === 'grammar' ||
+          (this.leechTab === 'all' &&
+            leechVocab.length === 0 &&
+            leechGrammar.length > 0)
+        ) {
           NguPhapListModule.levelFilter = 'leech';
           this.navigateTo('nguphap-list');
         } else {

@@ -24,7 +24,10 @@ import {
   saveVocabList,
   syncBidirectionalLinks
 } from './tuvung-data.js';
-import { getGrammarList } from '../nguphap/nguphap-data.js';
+import {
+  getGrammarList,
+  renderGrammarMarkdown
+} from '../nguphap/nguphap-data.js';
 import { NguPhapListModule } from '../nguphap/nguphap-list.js';
 import { VocabIO } from './tuvung-io.js';
 import { TuVungReadingModule } from './tuvung-reading.js';
@@ -289,7 +292,7 @@ export const TuVungListModule = {
         )
         .join('');
 
-    // Bọc trong .vocab-font-scope để cỡ chữ A- / A / A+ áp dụng đồng bộ cả khi Xem nhanh Từ vựng
+    // Bọc trong .vocab-font-scope.qv-vocab-scope để vừa giữ cỡ chữ A-/A/A+ vừa giữ gap thoáng giữa các thẻ
     const bodyHtml = `
       <div class="vocab-font-scope qv-vocab-scope">
         ${
@@ -412,7 +415,7 @@ export const TuVungListModule = {
 
   /**
    * Xem nhanh mẫu Ngữ pháp được gắn ở mục "📘 Ngữ pháp liên quan" trên thẻ Từ vựng
-   * (Không gắn .vocab-font-scope để giữ đúng cỡ chữ gốc của Ngữ pháp)
+   * (Không gắn .vocab-font-scope để giữ đúng cỡ chữ gốc của Ngữ pháp & hỗ trợ Markdown đầy đủ)
    */
   renderGrammarQuickView(grammarId) {
     const allGrammar = getGrammarList();
@@ -464,16 +467,16 @@ export const TuVungListModule = {
             <div class="vocab-head" style="margin-bottom: 6px;">
               <span class="qv-kanji">${escapeHTML(item.pattern)}</span>
               ${item.group ? `<span class="grammar-group-badge">${escapeHTML(item.group)}</span>` : ''}
-              ${item.levelStyle ? `<span class="grammar-style-badge">${escapeHTML(item.levelStyle)}</span>` : ''}
             </div>
+            ${item.levelStyle ? `<div class="grammar-level-style">🏷️ ${escapeHTML(item.levelStyle)}</div>` : ''}
           </div>
           <div>${renderLevelBadge(item.level)}</div>
         </div>
 
-        <div class="vocab-meaning grammar-meaning" style="margin-top: 4px;">
-          ${escapeHTML(item.meaning)}
+        <div class="vocab-meaning grammar-meaning" style="margin-top: 6px;">
+          ${renderGrammarMarkdown(item.meaning)}
         </div>
-        ${item.formation ? `<div class="grammar-formation">${escapeHTML(item.formation)}</div>` : ''}
+        ${item.formation ? `<div class="grammar-formation">${renderGrammarMarkdown(item.formation)}</div>` : ''}
 
         <div class="study-meta-row">
           <span class="review-timer ${timeStatus.cls}">${timeStatus.text}</span>
@@ -486,7 +489,7 @@ export const TuVungListModule = {
           ? `
         <div class="detail-box note">
           <div class="detail-title">📌 Chú thích thêm</div>
-          <div class="multiline-text">${escapeHTML(item.notes)}</div>
+          ${renderGrammarMarkdown(item.notes)}
         </div>
       `
           : ''
@@ -497,7 +500,7 @@ export const TuVungListModule = {
           ? `
         <div class="detail-box extra">
           <div class="detail-title">💡 Ngữ cảnh &amp; Sắc thái</div>
-          <div class="multiline-text">${escapeHTML(item.usage)}</div>
+          ${renderGrammarMarkdown(item.usage)}
         </div>
       `
           : ''
@@ -508,7 +511,7 @@ export const TuVungListModule = {
           ? `
         <div class="detail-box caution">
           <div class="detail-title">⚠️ Lưu ý tránh sai / Ràng buộc vế sau</div>
-          <div class="multiline-text">${escapeHTML(item.caution)}</div>
+          ${renderGrammarMarkdown(item.caution)}
         </div>
       `
           : ''
@@ -519,7 +522,7 @@ export const TuVungListModule = {
           ? `
         <div class="detail-box syn">
           <div class="detail-title">📖 Câu ví dụ</div>
-          <div class="multiline-text">${escapeHTML(item.examples)}</div>
+          ${renderGrammarMarkdown(item.examples)}
         </div>
       `
           : ''
@@ -531,7 +534,7 @@ export const TuVungListModule = {
         <div class="detail-box dist">
           <div class="detail-title">⚖️ Phân biệt</div>
           ${distLinked.length > 0 ? `<div class="link-chip-row">${renderQvGrammarChips(distLinked, 'dist')}</div>` : ''}
-          ${item.distinction ? `<div class="multiline-text">${escapeHTML(item.distinction)}</div>` : ''}
+          ${item.distinction ? renderGrammarMarkdown(item.distinction) : ''}
         </div>
       `
           : ''
@@ -543,7 +546,7 @@ export const TuVungListModule = {
         <div class="detail-box sim">
           <div class="detail-title">≈ Mẫu tương tự</div>
           ${simLinked.length > 0 ? `<div class="link-chip-row">${renderQvGrammarChips(simLinked, 'sim')}</div>` : ''}
-          ${item.similar ? `<div class="multiline-text">${escapeHTML(item.similar)}</div>` : ''}
+          ${item.similar ? renderGrammarMarkdown(item.similar) : ''}
         </div>
       `
           : ''
@@ -554,7 +557,7 @@ export const TuVungListModule = {
           ? `
         <div class="detail-box passage">
           <div class="detail-title">📰 Đoạn văn mẫu thực tế</div>
-          <div class="multiline-text">${escapeHTML(item.passage)}</div>
+          ${renderGrammarMarkdown(item.passage)}
         </div>
       `
           : ''
@@ -1227,7 +1230,7 @@ export const TuVungListModule = {
       clearBtn.style.display = hasAnySearch ? 'inline-flex' : 'none';
     }
 
-    // 2. Cập nhật thanh nút hành động
+    // 2. Cập nhật thanh nút hành động (có thêm nút ⚡ Đổi Lv hàng loạt khi chọn từ)
     const hasAnyDetails = (i) =>
       Boolean(
         i.extra ||
@@ -1261,6 +1264,22 @@ export const TuVungListModule = {
           ? `
         <button type="button" class="shell-secondary-btn" id="tv-select-all">
           ${allVisibleSelected ? `☐ Bỏ chọn (${filtered.length})` : `☑️ Chọn tất cả (${filtered.length})`}
+        </button>
+      `
+          : ''
+      }
+      ${
+        this.selectedIds.size > 0
+          ? `
+        <button
+          type="button"
+          class="shell-secondary-btn"
+          id="tv-bulk-level"
+          aria-haspopup="listbox"
+          aria-expanded="false"
+          title="Đổi nhanh cấp độ (Lv 0 – Lv 9 ★) cho toàn bộ từ đang tick chọn"
+        >
+          ⚡ Đổi Lv (${this.selectedIds.size}) ▾
         </button>
       `
           : ''
@@ -1506,6 +1525,47 @@ export const TuVungListModule = {
           filtered.forEach((i) => this.selectedIds.add(i.id));
         }
         this.renderDynamic();
+      });
+    }
+
+    const bulkLvBtn = actionsEl.querySelector('#tv-bulk-level');
+    if (bulkLvBtn) {
+      bulkLvBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const count = this.selectedIds.size;
+        if (count === 0) return;
+
+        openQuickLevelMenu(
+          bulkLvBtn,
+          null,
+          (newLv) => {
+            const targetIds = new Set(this.selectedIds);
+            const nextReview = calcNextReviewAt(newLv);
+            let changedCount = 0;
+
+            const updatedList = getVocabList().map((item) => {
+              if (!targetIds.has(item.id)) return item;
+              changedCount++;
+              return {
+                ...item,
+                level: newLv,
+                nextReviewAt: nextReview
+              };
+            });
+
+            this.selectedIds.clear();
+            saveVocabList(updatedList);
+
+            const lvLabel = newLv === 9 ? 'Lv 9 ★ (Đã thuộc)' : `Lv ${newLv}`;
+            showToast(`✨ Đã đổi ${changedCount} từ vựng sang ${lvLabel}!`);
+            this.renderDynamic();
+          },
+          {
+            title: `⚡ Đổi Lv cho ${count} từ đã chọn`,
+            align: 'left',
+            allowSame: true
+          }
+        );
       });
     }
 

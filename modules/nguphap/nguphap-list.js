@@ -1005,7 +1005,7 @@ export const NguPhapListModule = {
       clearBtn.style.display = hasAnySearch ? 'inline-flex' : 'none';
     }
 
-    // 2. Cập nhật thanh nút hành động (gắn thêm nút 📋 Dán mẫu AI)
+    // 2. Cập nhật thanh nút hành động (gồm nút ⚡ Đổi Lv hàng loạt khi chọn mẫu & 📋 Dán mẫu AI)
     const hasAnyDetails = (i) =>
       Boolean(
         i.notes ||
@@ -1034,6 +1034,22 @@ export const NguPhapListModule = {
           ? `
         <button type="button" class="shell-secondary-btn" id="np-select-all">
           ${allVisibleSelected ? `☐ Bỏ chọn (${filtered.length})` : `☑️ Chọn tất cả (${filtered.length})`}
+        </button>
+      `
+          : ''
+      }
+      ${
+        this.selectedIds.size > 0
+          ? `
+        <button
+          type="button"
+          class="shell-secondary-btn"
+          id="np-bulk-level"
+          aria-haspopup="listbox"
+          aria-expanded="false"
+          title="Đổi nhanh cấp độ (Lv 0 – Lv 9 ★) cho toàn bộ mẫu đang tick chọn"
+        >
+          ⚡ Đổi Lv (${this.selectedIds.size}) ▾
         </button>
       `
           : ''
@@ -1282,6 +1298,47 @@ export const NguPhapListModule = {
           filtered.forEach((i) => this.selectedIds.add(i.id));
         }
         this.renderDynamic();
+      });
+    }
+
+    const bulkLvBtn = actionsEl.querySelector('#np-bulk-level');
+    if (bulkLvBtn) {
+      bulkLvBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const count = this.selectedIds.size;
+        if (count === 0) return;
+
+        openQuickLevelMenu(
+          bulkLvBtn,
+          null,
+          (newLv) => {
+            const targetIds = new Set(this.selectedIds);
+            const nextReview = calcNextReviewAt(newLv);
+            let changedCount = 0;
+
+            const updatedList = getGrammarList().map((item) => {
+              if (!targetIds.has(item.id)) return item;
+              changedCount++;
+              return {
+                ...item,
+                level: newLv,
+                nextReviewAt: nextReview
+              };
+            });
+
+            this.selectedIds.clear();
+            saveGrammarList(updatedList);
+
+            const lvLabel = newLv === 9 ? 'Lv 9 ★ (Đã thuộc)' : `Lv ${newLv}`;
+            showToast(`✨ Đã đổi ${changedCount} mẫu ngữ pháp sang ${lvLabel}!`);
+            this.renderDynamic();
+          },
+          {
+            title: `⚡ Đổi Lv cho ${count} mẫu đã chọn`,
+            align: 'left',
+            allowSame: true
+          }
+        );
       });
     }
 

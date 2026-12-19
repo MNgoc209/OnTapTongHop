@@ -1,11 +1,17 @@
 <!doctype html>
-<html lang="vi" data-palette="rainbow" data-theme="light" data-vocab-font="md">
+<html
+  lang="vi"
+  data-palette="rainbow"
+  data-theme="light"
+  data-vocab-font="md"
+  data-snow="on"
+>
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Ôn Tập Tổng Hợp</title>
 
-    <!-- Áp dụng ngay Theme / Bộ màu / Cỡ chữ đã lưu TRƯỚC KHI trình duyệt vẽ giao diện (hết nháy màu Hồng) -->
+    <!-- Áp dụng ngay Theme / Bộ màu / Cỡ chữ / Tuyết rơi đã lưu TRƯỚC KHI trình duyệt vẽ giao diện (chống nháy màu) -->
     <script>
       (function () {
         try {
@@ -22,26 +28,34 @@
             return fallback;
           }
 
+          var allowedPalettes = ['pink', 'rainbow', 'xmas-snow', 'xmas-berry'];
           var palette = readStored('ontap_tonghop_chung_palette', '_chung_palette', 'rainbow');
           var theme = readStored('ontap_tonghop_chung_theme', '_chung_theme', 'light');
           var vocabFont = readStored('ontap_tonghop_chung_vocab_font', '_chung_vocab_font', 'md');
+          var snow = readStored('ontap_tonghop_chung_snow', '_chung_snow', 'on');
 
           var root = document.documentElement;
-          root.setAttribute('data-palette', palette === 'pink' ? 'pink' : 'rainbow');
+          root.setAttribute(
+            'data-palette',
+            allowedPalettes.indexOf(palette) !== -1 ? palette : 'rainbow'
+          );
           root.setAttribute('data-theme', theme === 'dark' ? 'dark' : 'light');
           root.setAttribute(
             'data-vocab-font',
             ['sm', 'md', 'lg'].indexOf(vocabFont) !== -1 ? vocabFont : 'md'
           );
+          root.setAttribute('data-snow', snow === 'off' ? 'off' : 'on');
         } catch (err) {
-          document.documentElement.setAttribute('data-palette', 'rainbow');
-          document.documentElement.setAttribute('data-theme', 'light');
-          document.documentElement.setAttribute('data-vocab-font', 'md');
+          var fallbackRoot = document.documentElement;
+          fallbackRoot.setAttribute('data-palette', 'rainbow');
+          fallbackRoot.setAttribute('data-theme', 'light');
+          fallbackRoot.setAttribute('data-vocab-font', 'md');
+          fallbackRoot.setAttribute('data-snow', 'on');
         }
       })();
     </script>
 
-    <!-- Tải phông chữ Quicksand bo tròn mềm mại cho bộ màu Cầu vồng Pastel -->
+    <!-- Tải phông chữ Quicksand bo tròn mềm mại cho Cầu vồng Pastel & 2 Theme Giáng sinh Hồng -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -56,6 +70,83 @@
     <link rel="stylesheet" href="./css/shell.css" />
   </head>
   <body class="shell-body">
+    <!-- ==================== LỚP TRANG TRÍ GIÁNG SINH HỒNG (CHỈ HIỆN Ở 2 THEME NOEL) ==================== -->
+    <div class="xmas-snow-layer" id="xmas-snow-layer" aria-hidden="true"></div>
+    <div class="xmas-snow-drift" aria-hidden="true"></div>
+
+    <!-- Cây thông Noel màu hồng nền dịu ở góc phải dưới (không cản thao tác bấm nút) -->
+    <div class="xmas-pink-tree-bg" aria-hidden="true">
+      <svg viewBox="0 0 160 200" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <!-- Bóng tuyết dưới gốc cây -->
+        <ellipse cx="80" cy="186" rx="52" ry="10" fill="var(--xmas-tree-snow)" opacity="0.88" />
+        <!-- Thân cây -->
+        <rect x="69" y="156" width="22" height="28" rx="6" fill="var(--xmas-tree-trunk)" />
+        <!-- Tầng tán dưới cùng -->
+        <path
+          d="M80 90 C62 114 36 138 22 158 C34 166 47 166 56 159 C65 167 74 167 80 160 C86 167 95 167 104 159 C113 166 126 166 138 158 C124 138 98 114 80 90 Z"
+          fill="var(--xmas-tree-tier-3)"
+        />
+        <!-- Viền tuyết tầng dưới -->
+        <path
+          d="M27 154 C37 162 47 161 56 155 C65 163 74 162 80 156 C86 162 95 163 104 155 C113 161 123 162 133 154"
+          stroke="var(--xmas-tree-snow)"
+          stroke-width="4.5"
+          stroke-linecap="round"
+        />
+        <!-- Tầng tán giữa -->
+        <path
+          d="M80 58 C64 80 44 102 32 122 C43 129 54 128 62 122 C70 129 76 129 80 123 C84 129 90 129 98 122 C106 128 117 129 128 122 C116 102 96 80 80 58 Z"
+          fill="var(--xmas-tree-tier-2)"
+        />
+        <!-- Viền tuyết tầng giữa -->
+        <path
+          d="M36 118 C45 125 54 124 62 119 C70 125 76 125 80 120 C84 125 90 125 98 119 C106 124 115 125 124 118"
+          stroke="var(--xmas-tree-snow)"
+          stroke-width="4"
+          stroke-linecap="round"
+        />
+        <!-- Tầng tán đỉnh -->
+        <path
+          d="M80 28 C68 48 53 68 44 86 C54 92 63 91 70 86 C75 91 85 91 90 86 C97 91 106 92 116 86 C107 68 92 48 80 28 Z"
+          fill="var(--xmas-tree-tier-1)"
+        />
+        <!-- Viền tuyết tầng đỉnh -->
+        <path
+          d="M48 82 C56 88 64 87 70 83 C76 88 84 88 90 83 C96 87 104 88 112 82"
+          stroke="var(--xmas-tree-snow)"
+          stroke-width="3.6"
+          stroke-linecap="round"
+        />
+        <!-- Ngôi sao đỉnh cây -->
+        <path
+          d="M80 8 L84.5 18.2 L95.5 19.4 L87.2 26.8 L89.5 37.6 L80 32 L70.5 37.6 L72.8 26.8 L64.5 19.4 L75.5 18.2 Z"
+          fill="var(--xmas-tree-star)"
+        />
+        <!-- Dây kim tuyến chấm bi -->
+        <path
+          d="M57 74 Q80 84 103 74 M45 110 Q80 124 115 110 M38 144 Q80 158 122 144"
+          stroke="var(--xmas-tree-snow)"
+          stroke-width="2.2"
+          stroke-dasharray="2 6"
+          stroke-linecap="round"
+        />
+        <!-- Nơ xinh trên cây -->
+        <g transform="translate(80 96)">
+          <ellipse cx="-8" cy="0" rx="8" ry="5" transform="rotate(-18 -8 0)" fill="var(--xmas-tree-ribbon)" />
+          <ellipse cx="8" cy="0" rx="8" ry="5" transform="rotate(18 8 0)" fill="var(--xmas-tree-ribbon)" />
+          <circle cx="0" cy="0" r="3.6" fill="var(--xmas-tree-snow)" />
+        </g>
+        <!-- Quả châu dâu & xanh mint -->
+        <circle cx="67" cy="67" r="4.5" fill="var(--xmas-tree-orn-1)" />
+        <circle cx="94" cy="70" r="4" fill="var(--xmas-tree-orn-2)" />
+        <circle cx="56" cy="108" r="5" fill="var(--xmas-tree-orn-2)" />
+        <circle cx="102" cy="106" r="5.2" fill="var(--xmas-tree-orn-1)" />
+        <circle cx="52" cy="142" r="5.5" fill="var(--xmas-tree-orn-1)" />
+        <circle cx="82" cy="138" r="5" fill="var(--xmas-tree-star)" />
+        <circle cx="110" cy="144" r="5.5" fill="var(--xmas-tree-orn-2)" />
+      </svg>
+    </div>
+
     <!-- Lớp nền mờ khi mở menu trên điện thoại -->
     <div class="shell-overlay" id="shell-overlay"></div>
 
@@ -124,7 +215,7 @@
           </div>
         </nav>
 
-        <!-- Chọn bộ màu, cỡ chữ Từ vựng (A- / A / A+) & Sáng/Tối -->
+        <!-- Chọn bộ màu (4 theme), bật/tắt tuyết, cỡ chữ Từ vựng (A- / A / A+) & Sáng/Tối -->
         <div class="shell-footer">
           <span class="shell-palette-label">Chọn bộ màu</span>
           <div class="shell-palette-group">
@@ -134,7 +225,24 @@
             <button class="shell-palette-btn active" data-palette-btn="rainbow">
               🌈 Cầu vồng
             </button>
+            <button class="shell-palette-btn" data-palette-btn="xmas-snow">
+              ❄️ Tuyết hồng
+            </button>
+            <button class="shell-palette-btn" data-palette-btn="xmas-berry">
+              🍓 Noel kẹo
+            </button>
           </div>
+
+          <!-- Nút bật / tắt hiệu ứng tuyết rơi (tự hiện khi đang dùng 1 trong 2 theme Noel Hồng) -->
+          <button
+            type="button"
+            class="shell-snow-btn"
+            id="shell-snow-toggle"
+            data-snow-toggle
+            aria-pressed="true"
+          >
+            ❄️ Tuyết rơi: Bật
+          </button>
 
           <span class="shell-palette-label">Cỡ chữ Từ vựng</span>
           <div class="shell-font-group" role="group" aria-label="Chỉnh cỡ chữ Từ vựng">
@@ -164,7 +272,12 @@
             </button>
           </div>
 
-          <button class="shell-theme-btn" id="shell-theme-toggle">
+          <button
+            type="button"
+            class="shell-theme-btn"
+            id="shell-theme-toggle"
+            data-theme-toggle
+          >
             🌙 Chế độ Tối
           </button>
         </div>
@@ -173,6 +286,57 @@
       <!-- ==================== VÙNG NỘI DUNG CHÍNH ==================== -->
       <div class="shell-main-wrapper">
         <header class="shell-topbar">
+          <!-- Dây treo Giáng sinh lơ lửng mép trên (quả châu, bông tuyết, cây thông mini — chỉ hiện ở 2 theme Noel) -->
+          <div class="xmas-topbar-garland" aria-hidden="true">
+            <svg viewBox="0 0 960 54" preserveAspectRatio="xMidYMin slice" xmlns="http://www.w3.org/2000/svg">
+              <!-- Dây ruy băng cong nhẹ -->
+              <path
+                d="M0 4 Q120 20 240 4 T480 4 T720 4 T960 4"
+                fill="none"
+                class="xmas-orn-line"
+                opacity="0.55"
+              />
+              <!-- Quả châu trái -->
+              <g class="xmas-orn-sway">
+                <line x1="190" y1="0" x2="190" y2="20" class="xmas-orn-line" />
+                <circle cx="190" cy="29" r="9.5" class="xmas-orn-main" />
+                <circle cx="190" cy="29" r="3" class="xmas-orn-accent" />
+              </g>
+              <!-- Bông tuyết -->
+              <g class="xmas-orn-sway delay-1">
+                <line x1="330" y1="0" x2="330" y2="26" class="xmas-orn-line" />
+                <g transform="translate(330 34)" class="xmas-orn-main">
+                  <rect x="-1.4" y="-9" width="2.8" height="18" rx="1.4" />
+                  <rect x="-1.4" y="-9" width="2.8" height="18" rx="1.4" transform="rotate(60)" />
+                  <rect x="-1.4" y="-9" width="2.8" height="18" rx="1.4" transform="rotate(120)" />
+                </g>
+              </g>
+              <!-- Cây thông mini giữa -->
+              <g class="xmas-orn-sway delay-2">
+                <line x1="480" y1="0" x2="480" y2="16" class="xmas-orn-line" />
+                <path
+                  d="M480 16 L471 28 L475 28 L468 38 L492 38 L485 28 L489 28 Z"
+                  class="xmas-orn-accent"
+                />
+                <circle cx="480" cy="14.5" r="2.6" class="xmas-orn-star" />
+              </g>
+              <!-- Ngôi sao nhỏ -->
+              <g class="xmas-orn-sway">
+                <line x1="630" y1="0" x2="630" y2="24" class="xmas-orn-line" />
+                <path
+                  d="M630 23 L632.5 29 L639 29.6 L634 33.8 L635.5 40 L630 36.6 L624.5 40 L626 33.8 L621 29.6 L627.5 29 Z"
+                  class="xmas-orn-star"
+                />
+              </g>
+              <!-- Quả châu phải -->
+              <g class="xmas-orn-sway delay-1">
+                <line x1="770" y1="0" x2="770" y2="19" class="xmas-orn-line" />
+                <circle cx="770" cy="28" r="9" class="xmas-orn-accent" />
+                <rect x="762" y="26.5" width="16" height="3" rx="1.5" class="xmas-orn-main" />
+              </g>
+            </svg>
+          </div>
+
           <div class="shell-topbar-left">
             <button
               class="shell-menu-toggle"
@@ -183,9 +347,77 @@
             </button>
             <h1 class="shell-page-title" id="shell-page-title">Trang chủ</h1>
           </div>
-          <span class="shell-pill" id="shell-pill-label"
-            >App Shell • Cầu vồng Pastel</span
-          >
+
+          <!-- Nút & bảng chọn Theme nhanh ngay góc trên bên phải (không cần cuộn Sidebar) -->
+          <div class="shell-theme-quick-wrap" id="shell-theme-quick-wrap">
+            <button
+              type="button"
+              class="shell-pill shell-theme-quick-btn"
+              id="shell-theme-quick-btn"
+              aria-haspopup="true"
+              aria-expanded="false"
+              title="Bấm để đổi nhanh bộ màu, Sáng/Tối & Tuyết rơi"
+            >
+              <span id="shell-pill-label">App Shell • Cầu vồng Pastel</span>
+              <span class="shell-theme-quick-caret" aria-hidden="true">▾</span>
+            </button>
+
+            <div
+              class="shell-theme-popover"
+              id="shell-theme-popover"
+              role="menu"
+              aria-label="Chọn nhanh giao diện"
+            >
+              <div class="shell-theme-popover-head">🎨 Đổi nhanh giao diện</div>
+              <div class="shell-palette-group">
+                <button
+                  type="button"
+                  class="shell-palette-btn"
+                  data-palette-btn="pink"
+                >
+                  🌸 Hồng
+                </button>
+                <button
+                  type="button"
+                  class="shell-palette-btn active"
+                  data-palette-btn="rainbow"
+                >
+                  🌈 Cầu vồng
+                </button>
+                <button
+                  type="button"
+                  class="shell-palette-btn"
+                  data-palette-btn="xmas-snow"
+                >
+                  ❄️ Tuyết hồng
+                </button>
+                <button
+                  type="button"
+                  class="shell-palette-btn"
+                  data-palette-btn="xmas-berry"
+                >
+                  🍓 Noel kẹo
+                </button>
+              </div>
+              <div class="shell-theme-popover-actions">
+                <button
+                  type="button"
+                  class="shell-snow-btn"
+                  data-snow-toggle
+                  aria-pressed="true"
+                >
+                  ❄️ Tuyết rơi: Bật
+                </button>
+                <button
+                  type="button"
+                  class="shell-theme-btn"
+                  data-theme-toggle
+                >
+                  🌙 Chế độ Tối
+                </button>
+              </div>
+            </div>
+          </div>
         </header>
 
         <main class="shell-content" id="app-content"></main>
