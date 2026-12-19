@@ -45,15 +45,15 @@ const PALETTE_META = {
   }
 };
 
-// Cấu hình màu & hình dáng bông tuyết (trong trẻo, rơi êm nhẹ cho 2 theme Noel Hồng)
+// Cấu hình màu & hình dáng bông tuyết (tối ưu 16 hạt trong trẻo, nhẹ máy cho 2 theme Noel Hồng)
 const SNOW_CONFIG = {
   'xmas-snow': {
-    count: 24,
+    count: 16,
     symbols: ['❄', '❅', '❆', '✦', '•'],
     colors: ['#ffffff', '#ffffff', '#dff4ff', '#ffe8f2']
   },
   'xmas-berry': {
-    count: 24,
+    count: 16,
     symbols: ['❄', '❅', '✦', '✧', '•'],
     colors: ['#ffffff', '#ffffff', '#ffc2da', '#a3ebd0', '#ffe694']
   }
@@ -157,8 +157,11 @@ function syncSnowEffect() {
   const palette = document.documentElement.getAttribute('data-palette') || 'rainbow';
   const snowState = document.documentElement.getAttribute('data-snow') || 'on';
   const cfg = SNOW_CONFIG[palette];
+  const prefersReducedMotion =
+    window.matchMedia &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  if (!cfg || snowState !== 'on') {
+  if (!cfg || snowState !== 'on' || prefersReducedMotion) {
     snowLayer.innerHTML = '';
     delete snowLayer.dataset.renderedPalette;
     return;
@@ -177,24 +180,22 @@ function syncSnowEffect() {
     flake.className = 'xmas-flake';
     flake.textContent = cfg.symbols[i % cfg.symbols.length];
 
-    // Trải đều ngang màn hình, rơi chậm & ít lắc ngang để giữ cảm giác êm dịu
+    // Trải đều ngang màn hình, rơi chậm & ít lắc ngang để giữ cảm giác êm dịu, nhẹ GPU
     const baseLeft = ((i + 0.5) / cfg.count) * 96 + 2;
-    const jitter = (Math.random() - 0.5) * 2.8;
+    const jitter = (Math.random() - 0.5) * 3.2;
     const left = Math.max(1, Math.min(99, baseLeft + jitter)).toFixed(2);
 
-    const size = (10 + Math.random() * 10).toFixed(1);
-    const duration = (12 + Math.random() * 10).toFixed(2);
+    const size = (10 + Math.random() * 9).toFixed(1);
+    const duration = (13 + Math.random() * 10).toFixed(2);
     const delay = (-Math.random() * 20).toFixed(2);
-    const sway = (4.2 + Math.random() * 3.0).toFixed(2);
-    const drift = ((Math.random() - 0.5) * 30).toFixed(1);
-    const opacity = (0.52 + Math.random() * 0.36).toFixed(2);
+    const drift = ((Math.random() - 0.5) * 26).toFixed(1);
+    const opacity = (0.55 + Math.random() * 0.34).toFixed(2);
     const color = cfg.colors[i % cfg.colors.length];
 
     flake.style.setProperty('--flake-left', `${left}%`);
     flake.style.setProperty('--flake-size', `${size}px`);
     flake.style.setProperty('--flake-duration', `${duration}s`);
     flake.style.setProperty('--flake-delay', `${delay}s`);
-    flake.style.setProperty('--flake-sway', `${sway}s`);
     flake.style.setProperty('--flake-drift', `${drift}px`);
     flake.style.setProperty('--flake-opacity', opacity);
     flake.style.setProperty('--flake-color', color);
