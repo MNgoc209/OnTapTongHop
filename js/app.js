@@ -1,6 +1,7 @@
 import { Storage } from './storage.js';
-import { getReviewTimeStatus } from './srs.js';
+import { getReviewTimeStatus, escapeHTML } from './srs.js';
 import { initUI } from './ui.js';
+import { CloudSync } from './cloud.js';
 import { HomeModule } from '../modules/home/home.js';
 import {
   getVocabList,
@@ -81,6 +82,14 @@ const pillLabel = document.getElementById('shell-pill-label');
 const quickThemeWrap = document.getElementById('shell-theme-quick-wrap');
 const quickThemeBtn = document.getElementById('shell-theme-quick-btn');
 
+// Cụm nút & bảng quản lý Tài khoản Google / Đồng bộ đám mây trên Topbar
+const cloudWrap = document.getElementById('shell-cloud-wrap');
+const cloudBtn = document.getElementById('shell-cloud-btn');
+const cloudDot = document.getElementById('shell-cloud-dot');
+const cloudAvatarSlot = document.getElementById('shell-cloud-avatar-slot');
+const cloudLabel = document.getElementById('shell-cloud-label');
+const cloudPopover = document.getElementById('shell-cloud-popover');
+
 let currentModule = null;
 let currentRoute = 'home';
 
@@ -117,6 +126,182 @@ function closeQuickThemePopover() {
   }
 }
 
+function closeCloudPopover() {
+  if (!cloudWrap) return;
+  cloudWrap.classList.remove('open');
+  if (cloudBtn) {
+    cloudBtn.setAttribute('aria-expanded', 'false');
+  }
+}
+
+/**
+ * Lấy chữ cái đầu làm ảnh đại diện dự phòng khi tài khoản Google không có ảnh hoặc lỗi tải ảnh
+ */
+function getUserInitial(user) {
+  const source = (user?.displayName || user?.email || 'G').trim();
+  return source ? source[0].toUpperCase() : 'G';
+}
+
+/**
+ * Cập nhật giao diện nút Tài khoản Google & bảng Popover đồng bộ trên Topbar
+ */
+function renderCloudUI(state) {
+  if (!cloudWrap || !cloudBtn || !cloudPopover) return;
+  const safeState = state || CloudSync.getState();
+  const status = safeState.status || 'idle';
+
+  if (cloudDot) {
+    cloudDot.className = `cloud-status-dot is-${status}`;
+  }
+
+  cloudBtn.classList.toggle('has-conflict', status === 'conflict');
+  cloudBtn.classList.toggle('has-error', status === 'error');
+
+  if (safeState.signedIn && safeState.user) {
+    const user = safeState.user;
+    const initial = escapeHTML(getUserInitial(user));
+    const displayName = user.displayName || user.email || 'Tài khoản Google';
+    const shortName = displayName.split(/\s+/)[0] || displayName;
+
+    cloudBtn.title = `${user.email || displayName} — ${safeState.message}`;
+
+    if (cloudAvatarSlot) {
+      if (user.photoURL) {
+        cloudAvatarSlot.innerHTML = `<img class="shell-cloud-avatar" src="${escapeHTML(user.photoURL)}" alt="" referrerpolicy="no-referrer" />`;
+        const img = cloudAvatarSlot.querySelector('img');
+        if (img) {
+          img.addEventListener('error', () => {
+            cloudAvatarSlot.innerHTML = `<span class="shell-cloud-avatar-fallback">${initial}</span>`;
+          });
+        }
+      } else {
+        cloudAvatarSlot.innerHTML = `<span class="shell-cloud-avatar-fallback">${initial}</span>`;
+      }
+    }
+
+    if (cloudLabel) {
+      cloudLabel.textContent =
+        status === 'conflict' ? 'Lệch dữ liệu' : shortName;
+    }
+
+    const boxStatusCls =
+      status === 'conflict'
+        ? 'is-conflict'
+        : status === 'error'
+          ? 'is-error'
+          : '';
+    const isBusy = status === 'syncing' || status === 'connecting';
+
+    cloudPopover.innerHTML = `
+      <div class="cloud-profile-row">
+        <div id="cloud-profile-avatar-wrap">
+          ${
+            user.photoURL
+              ? `<img class="cloud-profile-avatar" src="${escapeHTML(user.photoURL)}" alt="" referrerpolicy="no-referrer" />`
+              : `<span class="cloud-profile-avatar-fallback">${initial}</span>`
+          }
+        </div>
+        <div class="cloud-profile-info">
+          <div class="cloud-profile-name">${escapeHTML(displayName)}</div>
+          <div class="cloud-profile-email">${escapeHTML(user.email || '')}</div>
+        </div>
+      </div>
+
+      <div class="cloud-status-box ${boxStatusCls}">
+        <span class="cloud-status-dot is-${status}" aria-hidden="true"></span>
+        <span>${escapeHTML(safeState.message)}</span>
+      </div>
+
+      <div class="cloud-popover-actions">
+        ${
+          safeState.hasConflict
+            ? `
+          <button type="button" class="shell-action-btn" id="cloud-resolve-btn">
+            ⚠️ Chọn bản dữ liệu giữ lại
+          </button>
+        `
+            : `
+          <button type="button" class="shell-action-btn" id="cloud-sync-now-btn" ${isBusy ? 'disabled' : ''}>
+            ${isBusy ? '⏳ Đang đồng bộ...' : '🔄 Đồng bộ ngay'}
+          </button>
+        `
+        }
+        <button type="button" class="shell-secondary-btn" id="cloud-signout-btn">
+          🚪 Đăng xuất
+        </button>
+      </div>
+
+      <p class="cloud-popover-note">
+        Tự động đồng bộ Từ vựng, Ngữ pháp &amp; Cài đặt giao diện mỗi khi có thay đổi.
+      </p>
+    `;
+
+    const profileImg = cloudPopover.querySelector('.cloud-profile-avatar');
+    const profileAvatarWrap = cloudPopover.querySelector(
+      '#cloud-profile-avatar-wrap'
+    );
+    if (profileImg && profileAvatarWrap) {
+      profileImg.addEventListener('error', () => {
+        profileAvatarWrap.innerHTML = `<span class="cloud-profile-avatar-fallback">${initial}</span>`;
+      });
+    }
+
+    cloudPopover
+      .querySelector('#cloud-resolve-btn')
+      ?.addEventListener('click', () => {
+        closeCloudPopover();
+        CloudSync.openConflictDialog();
+      });
+
+    cloudPopover
+      .querySelector('#cloud-sync-now-btn')
+      ?.addEventListener('click', () => {
+        closeCloudPopover();
+        CloudSync.syncNow();
+      });
+
+    cloudPopover
+      .querySelector('#cloud-signout-btn')
+      ?.addEventListener('click', () => {
+        closeCloudPopover();
+        CloudSync.signOut();
+      });
+  } else {
+    const isConnecting = status === 'connecting';
+    cloudBtn.title =
+      'Đăng nhập Google để đồng bộ dữ liệu giữa các thiết bị';
+
+    if (cloudAvatarSlot) {
+      cloudAvatarSlot.textContent = safeState.online ? '☁️' : '📡';
+    }
+    if (cloudLabel) {
+      cloudLabel.textContent = isConnecting ? 'Đang kết nối...' : 'Đăng nhập';
+    }
+
+    cloudPopover.innerHTML = `
+      <div class="cloud-status-box ${status === 'error' ? 'is-error' : ''}">
+        <span class="cloud-status-dot is-${status}" aria-hidden="true"></span>
+        <span>${escapeHTML(safeState.message)}</span>
+      </div>
+      <div class="cloud-popover-actions">
+        <button type="button" class="shell-action-btn" id="cloud-signin-btn" ${isConnecting ? 'disabled' : ''}>
+          ${isConnecting ? '⏳ Đang mở Google...' : '☁️ Đăng nhập bằng Google'}
+        </button>
+      </div>
+      <p class="cloud-popover-note">
+        Chưa đăng nhập vẫn dùng và lưu offline bình thường trên máy này.
+      </p>
+    `;
+
+    cloudPopover
+      .querySelector('#cloud-signin-btn')
+      ?.addEventListener('click', () => {
+        closeCloudPopover();
+        CloudSync.signIn();
+      });
+  }
+}
+
 export function navigateTo(routeName) {
   currentRoute = routeName;
   const targetModule = ROUTES[routeName] || ROUTES.home;
@@ -145,6 +330,7 @@ export function navigateTo(routeName) {
 
   closeMobileMenu();
   closeQuickThemePopover();
+  closeCloudPopover();
 }
 
 /**
@@ -169,7 +355,7 @@ function syncSnowEffect() {
 
   if (
     snowLayer.dataset.renderedPalette === palette &&
-    snowLayer.childElementCount > 0
+    snowLayer.childElementCount === cfg.count
   ) {
     return;
   }
@@ -180,19 +366,18 @@ function syncSnowEffect() {
     flake.className = 'xmas-flake';
     flake.textContent = cfg.symbols[i % cfg.symbols.length];
 
-    // Trải đều ngang màn hình, rơi chậm & ít lắc ngang để giữ cảm giác êm dịu, nhẹ GPU
-    const baseLeft = ((i + 0.5) / cfg.count) * 96 + 2;
-    const jitter = (Math.random() - 0.5) * 3.2;
-    const left = Math.max(1, Math.min(99, baseLeft + jitter)).toFixed(2);
-
-    const size = (10 + Math.random() * 9).toFixed(1);
-    const duration = (13 + Math.random() * 10).toFixed(2);
-    const delay = (-Math.random() * 20).toFixed(2);
-    const drift = ((Math.random() - 0.5) * 26).toFixed(1);
-    const opacity = (0.55 + Math.random() * 0.34).toFixed(2);
+    const left = (((i + 0.5) / cfg.count) * 96 + ((i * 19) % 7) - 3).toFixed(2);
+    const size = 10 + ((i * 5) % 9);
+    const duration = (11 + ((i * 3) % 9)).toFixed(1);
+    const delay = (-((i * 2.1) % 14)).toFixed(1);
+    const drift = (i % 2 === 0 ? 1 : -1) * (10 + ((i * 3) % 14));
+    const opacity = (0.55 + ((i * 7) % 35) / 100).toFixed(2);
     const color = cfg.colors[i % cfg.colors.length];
 
-    flake.style.setProperty('--flake-left', `${left}%`);
+    flake.style.setProperty(
+      '--flake-left',
+      `${Math.max(1, Math.min(98, Number(left)))}%`
+    );
     flake.style.setProperty('--flake-size', `${size}px`);
     flake.style.setProperty('--flake-duration', `${duration}s`);
     flake.style.setProperty('--flake-delay', `${delay}s`);
@@ -208,7 +393,7 @@ function syncSnowEffect() {
   snowLayer.dataset.renderedPalette = palette;
 }
 
-function applyTheme(theme) {
+function applyTheme(theme, persist = true) {
   const safeTheme = theme === 'dark' ? 'dark' : 'light';
   document.documentElement.setAttribute('data-theme', safeTheme);
 
@@ -217,10 +402,12 @@ function applyTheme(theme) {
     btn.textContent = label;
   });
 
-  Storage.save('chung', 'theme', safeTheme);
+  if (persist) {
+    Storage.save('chung', 'theme', safeTheme);
+  }
 }
 
-function applyPalette(palette, shouldRerender = true) {
+function applyPalette(palette, shouldRerender = true, persist = true) {
   const safePalette = PALETTE_META[palette] ? palette : 'rainbow';
   const meta = PALETTE_META[safePalette];
 
@@ -237,7 +424,9 @@ function applyPalette(palette, shouldRerender = true) {
     pillLabel.textContent = meta.pill;
   }
 
-  Storage.save('chung', 'palette', safePalette);
+  if (persist) {
+    Storage.save('chung', 'palette', safePalette);
+  }
   syncSnowEffect();
 
   if (shouldRerender && currentRoute === 'home') {
@@ -245,7 +434,7 @@ function applyPalette(palette, shouldRerender = true) {
   }
 }
 
-function applySnow(snowState) {
+function applySnow(snowState, persist = true) {
   const safeSnow = snowState === 'off' ? 'off' : 'on';
   document.documentElement.setAttribute('data-snow', safeSnow);
 
@@ -256,7 +445,9 @@ function applySnow(snowState) {
     btn.classList.toggle('is-off', !isOn);
   });
 
-  Storage.save('chung', 'snow', safeSnow);
+  if (persist) {
+    Storage.save('chung', 'snow', safeSnow);
+  }
   syncSnowEffect();
 }
 
@@ -266,7 +457,7 @@ function applySnow(snowState) {
  * - 'md' (A):  Cỡ vừa (mặc định đã nâng thoáng dễ đọc)
  * - 'lg' (A+): Cỡ lớn
  */
-function applyVocabFont(size) {
+function applyVocabFont(size, persist = true) {
   const safeSize = ['sm', 'md', 'lg'].includes(size) ? size : 'md';
   document.documentElement.setAttribute('data-vocab-font', safeSize);
 
@@ -274,7 +465,9 @@ function applyVocabFont(size) {
     btn.classList.toggle('active', btn.dataset.vocabFontBtn === safeSize);
   });
 
-  Storage.save('chung', 'vocab_font', safeSize);
+  if (persist) {
+    Storage.save('chung', 'vocab_font', safeSize);
+  }
 }
 
 // --- Gắn sự kiện điều hướng & giao diện ---
@@ -327,6 +520,7 @@ vocabFontButtons.forEach((btn) => {
 if (quickThemeBtn && quickThemeWrap) {
   quickThemeBtn.addEventListener('click', (e) => {
     e.stopPropagation();
+    closeCloudPopover();
     const isOpen = quickThemeWrap.classList.toggle('open');
     quickThemeBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
   });
@@ -344,13 +538,52 @@ if (quickThemeBtn && quickThemeWrap) {
   });
 }
 
+// Bật / tắt bảng quản lý Tài khoản Google & Đồng bộ đám mây trên Topbar
+if (cloudBtn && cloudWrap) {
+  cloudBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    closeQuickThemePopover();
+    const isOpen = cloudWrap.classList.toggle('open');
+    cloudBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+  });
+
+  document.addEventListener('click', (e) => {
+    if (!cloudWrap.contains(e.target)) {
+      closeCloudPopover();
+    }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      closeCloudPopover();
+    }
+  });
+}
+
 window.addEventListener('ontap:data-changed', updateSidebarCounts);
+
+window.addEventListener('ontap:cloud-state', (e) => {
+  renderCloudUI(e.detail);
+});
+
+// Tự áp dụng bộ màu/cỡ chữ & vẽ lại màn hình hiện tại ngay khi vừa tải dữ liệu từ đám mây về
+window.addEventListener('ontap:cloud-pulled', (e) => {
+  const prefs = e.detail?.prefs || Storage.getPrefs();
+  applyTheme(prefs.theme, false);
+  applySnow(prefs.snow, false);
+  applyPalette(prefs.palette, false, false);
+  applyVocabFont(prefs.vocabFont, false);
+  updateSidebarCounts();
+  navigateTo(currentRoute);
+});
 
 // --- Khởi chạy ứng dụng (mặc định Cầu vồng, tự khôi phục lựa chọn gần nhất) ---
 initUI();
 updateSidebarCounts();
-applyTheme(Storage.load('chung', 'theme', 'light'));
-applySnow(Storage.load('chung', 'snow', 'on'));
-applyPalette(Storage.load('chung', 'palette', 'rainbow'), false);
-applyVocabFont(Storage.load('chung', 'vocab_font', 'md'));
+applyTheme(Storage.load('chung', 'theme', 'light'), false);
+applySnow(Storage.load('chung', 'snow', 'on'), false);
+applyPalette(Storage.load('chung', 'palette', 'rainbow'), false, false);
+applyVocabFont(Storage.load('chung', 'vocab_font', 'md'), false);
 navigateTo('home');
+renderCloudUI(CloudSync.getState());
+CloudSync.init();

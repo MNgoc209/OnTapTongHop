@@ -37,7 +37,7 @@
     --shell-warn-border: #fbd09e;
     --shell-sidebar-width: 260px;
 
-    /* Mũi tên tùy biến cho thẻ <select> (Hồng Sáng) */
+    /* Mũi tên tùy biến cho thẻ select (Hồng Sáng) */
     --select-arrow-svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none'%3E%3Cpath d='M5.5 7.5L10 12L14.5 7.5' stroke='%23c96468' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 
     /* Thanh cuộn Pastel (Hồng Sáng) */
@@ -152,7 +152,7 @@
     --shell-warn-bg: rgba(251, 146, 60, 0.16);
     --shell-warn-border: rgba(251, 186, 116, 0.35);
 
-    /* Mũi tên tùy biến cho thẻ <select> (Hồng Tối) */
+    /* Mũi tên tùy biến cho thẻ select (Hồng Tối) */
     --select-arrow-svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none'%3E%3Cpath d='M5.5 7.5L10 12L14.5 7.5' stroke='%23fdacac' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 
     --scroll-track: rgba(66, 45, 50, 0.45);
@@ -271,7 +271,7 @@
     --shell-reading-color: #e67fa0;
     --shell-focus-ring: rgba(199, 179, 245, 0.38);
 
-    /* Mũi tên tùy biến cho thẻ <select> (Cầu vồng Sáng) */
+    /* Mũi tên tùy biến cho thẻ select (Cầu vồng Sáng) */
     --select-arrow-svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none'%3E%3Cpath d='M5.5 7.5L10 12L14.5 7.5' stroke='%238b6ec9' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 
     /* Thanh cuộn Cầu vồng Pastel Sáng */
@@ -325,7 +325,7 @@
     --shell-reading-color: #f4b6c8;
     --shell-focus-ring: rgba(199, 179, 245, 0.30);
 
-    /* Mũi tên tùy biến cho thẻ <select> (Cầu vồng Tối) */
+    /* Mũi tên tùy biến cho thẻ select (Cầu vồng Tối) */
     --select-arrow-svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none'%3E%3Cpath d='M5.5 7.5L10 12L14.5 7.5' stroke='%23c7b3f5' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 
     /* Thanh cuộn Cầu vồng Pastel Tối */
@@ -705,6 +705,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 10px;
     padding: 0 24px;
     position: sticky;
     top: 0;
@@ -718,6 +719,15 @@
     min-width: 0;
     position: relative;
     z-index: 2;
+}
+
+.shell-topbar-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    position: relative;
+    z-index: 3;
+    flex-shrink: 0;
 }
 
 .shell-menu-toggle {
@@ -948,6 +958,7 @@
    5. HUY HIỆU 10 MÀU PASTEL HÀI HÒA (LV 0 -> LV 9 ★)
    ========================================================== */
 .level-pill {
+    box-sizing: border-box;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -1250,12 +1261,13 @@
     gap: 8px;
 }
 
-/* Cột huy hiệu 92px + gap 14px + box-sizing đảm bảo Lv 0 -> Lv 9 ★ không bao giờ chạm dist-track */
+/* Cột huy hiệu 96px + gap 16px + box-sizing đảm bảo Lv 0 -> Lv 9 ★ không bao giờ chạm dist-track */
 .dist-row {
+    box-sizing: border-box;
     display: grid;
-    grid-template-columns: 92px minmax(0, 1fr) 38px;
+    grid-template-columns: 96px minmax(0, 1fr) 40px;
     align-items: center;
-    gap: 14px;
+    gap: 16px;
     cursor: pointer;
     padding: 3px 6px;
     border-radius: 10px;
@@ -1264,11 +1276,14 @@
 
 .dist-row > div:first-child {
     min-width: 0;
+    width: 96px;
     display: flex;
 }
 
 .dist-row .level-pill {
+    box-sizing: border-box;
     width: 100%;
+    max-width: 96px;
     min-width: 0;
     padding: 4px 8px;
 }
@@ -1278,6 +1293,7 @@
 }
 
 .dist-track {
+    box-sizing: border-box;
     min-width: 0;
     height: 12px;
     border-radius: 999px;
@@ -2538,6 +2554,7 @@
 }
 
 .modal-box {
+    box-sizing: border-box;
     width: 100%;
     max-width: 640px;
     max-height: 90vh;
@@ -2554,7 +2571,7 @@
     max-width: 420px;
 }
 
-/* SỬA LỖI CUỘN MODAL: cho thẻ <form> nằm giữa co giãn đúng theo flex */
+/* SỬA LỖI CUỘN MODAL: cho thẻ form nằm giữa co giãn đúng theo flex */
 .modal-box > form {
     display: flex;
     flex-direction: column;
@@ -2656,6 +2673,7 @@
 
 .form-input,
 .form-textarea {
+    box-sizing: border-box;
     width: 100%;
     padding: 10px 12px;
     border: 1.5px solid var(--shell-border);
@@ -2686,9 +2704,10 @@
     line-height: 1.48;
 }
 
-/* THIẾT KẾ RIÊNG CHO TOÀN BỘ THẺ <select> (KHÔNG DÙNG KIỂU MẶC ĐỊNH TRÌNH DUYỆT) */
+/* THIẾT KẾ RIÊNG CHO TOÀN BỘ THẺ select (KHÔNG DÙNG KIỂU MẶC ĐỊNH TRÌNH DUYỆT) */
 select,
 .form-select {
+    box-sizing: border-box;
     appearance: none;
     -webkit-appearance: none;
     -moz-appearance: none;
@@ -3082,6 +3101,10 @@ select optgroup,
         padding: 0 14px;
     }
 
+    .shell-topbar-right {
+        gap: 6px;
+    }
+
     .shell-content {
         padding: 16px;
     }
@@ -3095,8 +3118,8 @@ select optgroup,
     }
 
     .shell-theme-quick-btn {
-        max-width: 150px;
-        padding: 5px 10px;
+        max-width: 118px;
+        padding: 5px 9px;
         font-size: 0.74rem;
     }
 
@@ -3488,7 +3511,7 @@ select optgroup,
     border-color: var(--detail-ant-border);
 }
 
-/* --- Bố cục Ôn tập Match Ngữ pháp: Tên ngữ pháp ở trên, 2 cột đáp án ở dưới --- */
+/* Bố cục Ôn tập Match Ngữ pháp: Tên ngữ pháp ở trên, 2 cột đáp án ở dưới */
 .gm-prompt-section {
     display: flex;
     flex-direction: column;
@@ -3554,7 +3577,7 @@ select optgroup,
     color: var(--shell-accent-strong);
 }
 
-/* --- Khối Lý thuyết đầy đủ tự hiện sau mỗi câu trả lời (cả Đúng & Sai) --- */
+/* Khối Lý thuyết đầy đủ tự hiện sau mỗi câu trả lời (cả Đúng & Sai) */
 .gm-theory-panel {
     margin-top: 12px;
     padding: 14px 16px;
@@ -3589,7 +3612,7 @@ select optgroup,
     gap: 8px;
 }
 
-/* --- Nhãn phân biệt Từ vựng / Ngữ pháp trong bảng Hay sai Trang chủ --- */
+/* Nhãn phân biệt Từ vựng / Ngữ pháp trong bảng Hay sai Trang chủ */
 .leech-type-tag {
     display: inline-flex;
     align-items: center;
@@ -3688,7 +3711,7 @@ select optgroup,
     --detail-gram-border: rgba(166, 200, 245, 0.36);
 }
 
-/* --- Hộp chi tiết, chip & khung chọn Ngữ pháp liên quan --- */
+/* Hộp chi tiết, chip & khung chọn Ngữ pháp liên quan */
 .detail-box.gram {
     background-color: var(--detail-gram-bg);
     border-color: var(--detail-gram-border);
@@ -3704,7 +3727,7 @@ select optgroup,
     border-color: var(--detail-gram-border);
 }
 
-/* --- Thanh tìm kiếm Multi-chip + Clear nhanh + OR/AND --- */
+/* Thanh tìm kiếm Multi-chip + Clear nhanh + OR/AND */
 .multi-search-box {
     flex: 1 1 280px;
     min-width: 240px;
@@ -3935,7 +3958,7 @@ select optgroup,
        & GIAO DIỆN KHUÔN MẪU NGỮ PHÁP (MARKDOWN + BẢNG SO SÁNH)
    ========================================================== */
 
-/* --- 17A. Cụm nút chọn cỡ chữ Từ vựng (A- / A / A+) trên Sidebar --- */
+/* 17A. Cụm nút chọn cỡ chữ Từ vựng (A- / A / A+) trên Sidebar */
 .shell-font-group {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
@@ -3967,7 +3990,7 @@ select optgroup,
     box-shadow: 0 0 10px var(--shell-focus-ring);
 }
 
-/* --- 17B. 3 mức cỡ chữ RIÊNG cho Từ vựng (.vocab-font-scope) --- */
+/* 17B. 3 mức cỡ chữ RIÊNG cho Từ vựng (.vocab-font-scope) */
 [data-vocab-font="sm"] .vocab-font-scope .vocab-kanji {
     font-size: 1.32rem;
 }
@@ -4069,7 +4092,7 @@ select optgroup,
     font-size: 1.38rem;
 }
 
-/* --- 17C. Công tắc 2 chiều đặt gọn ngay trong từng khung liên kết (dùng chung Từ vựng & Ngữ pháp) --- */
+/* 17C. Công tắc 2 chiều đặt gọn ngay trong từng khung liên kết (dùng chung Từ vựng & Ngữ pháp) */
 .inline-switch-row,
 .picker-inline-switch {
     display: flex;
@@ -4116,7 +4139,7 @@ select optgroup,
     transform: translateX(19px);
 }
 
-/* --- 17D. Màu sắc cho 2 hộp mới của Khuôn mẫu Ngữ pháp (Lưu ý tránh sai & Đoạn văn mẫu) --- */
+/* 17D. Màu sắc cho 2 hộp mới của Khuôn mẫu Ngữ pháp (Lưu ý tránh sai & Đoạn văn mẫu) */
 :root {
     --detail-caution-bg: #fff3eb;
     --detail-caution-border: #f8c49e;
@@ -4190,7 +4213,7 @@ select optgroup,
     max-width: 100%;
 }
 
-/* --- 17E. Định dạng Markdown Ngữ pháp (In đậm, Gạch đầu dòng, Dòng trống Enter, Bảng phân biệt) --- */
+/* 17E. Định dạng Markdown Ngữ pháp (In đậm, Gạch đầu dòng, Dòng trống Enter, Bảng phân biệt) */
 .gm-md,
 .gm-md-content {
     font-size: inherit;
@@ -4347,7 +4370,7 @@ select optgroup,
        (ĐẦY ĐỦ CHẾ ĐỘ SÁNG/TỐI, VIỀN REN SÒ, CARO HỒNG, CÂY THÔNG & TUYẾT RƠI)
    ========================================================== */
 
-/* --- 18A. THEME A: ❄️ TUYẾT HỒNG (Hồng phấn - Kem đào - Trắng tuyết) - SÁNG --- */
+/* 18A. THEME A: ❄️ TUYẾT HỒNG (Hồng phấn - Kem đào - Trắng tuyết) - SÁNG */
 [data-palette="xmas-snow"] {
     --shell-font: "Quicksand", system-ui, -apple-system, sans-serif;
     --shell-bg: #fff5f8;
@@ -4399,7 +4422,7 @@ select optgroup,
     --xmas-lace-dot-2: #cdeeff;
 }
 
-/* --- 18B. THEME A: ❄️ TUYẾT HỒNG (Đêm Tuyết Hồng) - TỐI --- */
+/* 18B. THEME A: ❄️ TUYẾT HỒNG (Đêm Tuyết Hồng) - TỐI */
 [data-palette="xmas-snow"][data-theme="dark"] {
     --shell-bg: #1b1320;
     --shell-bg-image:
@@ -4450,7 +4473,7 @@ select optgroup,
     --xmas-lace-dot-2: rgba(182, 226, 255, 0.42);
 }
 
-/* --- 18C. THEME B: 🍓 NOEL KẸO (Berry Christmas: Hồng dâu - Kem trắng - Mint - Sao vàng) - SÁNG --- */
+/* 18C. THEME B: 🍓 NOEL KẸO (Berry Christmas: Hồng dâu - Kem trắng - Mint - Sao vàng) - SÁNG */
 [data-palette="xmas-berry"] {
     --shell-font: "Quicksand", system-ui, -apple-system, sans-serif;
     --shell-bg: #fff4f8;
@@ -4526,7 +4549,7 @@ select optgroup,
     --xmas-lace-dot-2: #8ee0bc;
 }
 
-/* --- 18D. THEME B: 🍓 NOEL KẸO (Đêm Tiệc Kẹo Dâu) - TỐI --- */
+/* 18D. THEME B: 🍓 NOEL KẸO (Đêm Tiệc Kẹo Dâu) - TỐI */
 [data-palette="xmas-berry"][data-theme="dark"] {
     --shell-bg: #1e131c;
     --shell-bg-image:
@@ -4601,7 +4624,7 @@ select optgroup,
     --xmas-lace-dot-2: rgba(139, 224, 187, 0.42);
 }
 
-/* --- 18E. BO TRÒN VIÊN THUỐC, VIỀN REN SÒ & CARO NHẸ CHO 2 THEME NOEL --- */
+/* 18E. BO TRÒN VIÊN THUỐC, VIỀN REN SÒ & CARO NHẸ CHO 2 THEME NOEL */
 [data-palette="xmas-snow"] .shell-action-btn,
 [data-palette="xmas-berry"] .shell-action-btn {
     border-color: rgba(255, 180, 210, 0.78);
@@ -4669,7 +4692,7 @@ select optgroup,
         );
 }
 
-/* --- 18F. LỚP TUYẾT RƠI (GPU THUẦN, Z-INDEX: 5 NẰM SAU THẺ), ĐỒI TUYẾT, CÂY THÔNG & DÂY TREO TOPBAR --- */
+/* 18F. LỚP TUYẾT RƠI (GPU THUẦN, Z-INDEX: 5 NẰM SAU THẺ), ĐỒI TUYẾT, CÂY THÔNG & DÂY TREO TOPBAR */
 .xmas-snow-layer,
 .xmas-snow-drift,
 .xmas-pink-tree-bg,
@@ -4846,11 +4869,320 @@ select optgroup,
     }
 }
 
+/* ==========================================================
+   19. ĐỒNG BỘ TÀI KHOẢN GOOGLE (TOPBAR, POPOVER & LỆCH DỮ LIỆU)
+   ========================================================== */
+.shell-cloud-wrap {
+    position: relative;
+    z-index: 4;
+    flex-shrink: 0;
+}
+
+.shell-cloud-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 5px 12px;
+    border-radius: 999px;
+    border: 1px solid var(--shell-border);
+    background-color: var(--shell-surface);
+    color: var(--shell-text);
+    font-family: inherit;
+    font-size: 0.78rem;
+    font-weight: 700;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: border-color 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.shell-cloud-btn:hover,
+.shell-cloud-wrap.open .shell-cloud-btn {
+    border-color: var(--shell-accent-strong);
+    background-color: var(--shell-surface-soft);
+    box-shadow: 0 0 0 3px var(--shell-focus-ring);
+}
+
+.shell-cloud-btn.has-conflict {
+    border-color: var(--shell-warn);
+    background-color: var(--shell-warn-bg);
+    color: var(--shell-warn);
+}
+
+.shell-cloud-btn.has-error {
+    border-color: var(--shell-danger);
+    background-color: var(--shell-danger-bg);
+    color: var(--shell-danger);
+}
+
+.shell-cloud-avatar {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 1px solid var(--shell-border);
+    flex-shrink: 0;
+}
+
+.shell-cloud-avatar-fallback {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--shell-primary);
+    color: var(--shell-primary-text);
+    font-size: 0.7rem;
+    font-weight: 800;
+    flex-shrink: 0;
+}
+
+.shell-cloud-label {
+    max-width: 120px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.cloud-status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    background-color: var(--shell-text-muted);
+    transition: background-color 0.2s ease, transform 0.2s ease;
+}
+
+.cloud-status-dot.is-synced {
+    background-color: var(--shell-success);
+}
+
+.cloud-status-dot.is-syncing,
+.cloud-status-dot.is-connecting {
+    background-color: var(--timer-week-color);
+    animation: cloudPulse 1.1s ease-in-out infinite;
+}
+
+.cloud-status-dot.is-conflict {
+    background-color: var(--shell-warn);
+    animation: cloudPulse 1.1s ease-in-out infinite;
+}
+
+.cloud-status-dot.is-error {
+    background-color: var(--shell-danger);
+}
+
+.cloud-status-dot.is-offline {
+    background-color: var(--shell-text-muted);
+}
+
+@keyframes cloudPulse {
+    0%,
+    100% {
+        opacity: 1;
+        transform: scale(1);
+    }
+
+    50% {
+        opacity: 0.45;
+        transform: scale(0.8);
+    }
+}
+
+.shell-cloud-popover {
+    display: none;
+    position: absolute;
+    top: calc(100% + 10px);
+    right: 0;
+    width: 278px;
+    padding: 14px;
+    border-radius: 16px;
+    border: 1.5px solid var(--shell-border);
+    background-color: var(--shell-surface);
+    box-shadow: var(--shell-card-glow-hover), 0 12px 28px rgba(20, 12, 34, 0.16);
+    flex-direction: column;
+    gap: 11px;
+    z-index: 125;
+    animation: csFadeDown 0.16s ease;
+}
+
+.shell-cloud-wrap.open .shell-cloud-popover {
+    display: flex;
+}
+
+.cloud-profile-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding-bottom: 10px;
+    border-bottom: 1px dashed var(--shell-border);
+}
+
+.cloud-profile-avatar {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 1.5px solid var(--shell-border);
+    flex-shrink: 0;
+}
+
+.cloud-profile-avatar-fallback {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--shell-primary);
+    color: var(--shell-primary-text);
+    font-size: 1rem;
+    font-weight: 800;
+    flex-shrink: 0;
+}
+
+.cloud-profile-info {
+    min-width: 0;
+    flex: 1;
+}
+
+.cloud-profile-name {
+    font-size: 0.9rem;
+    font-weight: 800;
+    color: var(--shell-text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.cloud-profile-email {
+    font-size: 0.76rem;
+    color: var(--shell-text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-top: 2px;
+}
+
+.cloud-status-box {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: 11px;
+    background-color: var(--shell-bg);
+    border: 1px solid var(--shell-border);
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--shell-text);
+    line-height: 1.4;
+}
+
+.cloud-status-box.is-conflict {
+    background-color: var(--shell-warn-bg);
+    border-color: var(--shell-warn-border);
+    color: var(--shell-warn);
+}
+
+.cloud-status-box.is-error {
+    background-color: var(--shell-danger-bg);
+    border-color: var(--shell-danger);
+    color: var(--shell-danger);
+}
+
+.cloud-popover-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+
+.cloud-popover-actions .shell-action-btn,
+.cloud-popover-actions .shell-secondary-btn,
+.cloud-popover-actions .shell-danger-btn {
+    width: 100%;
+    padding: 8px 12px;
+    font-size: 0.84rem;
+}
+
+.cloud-popover-note {
+    font-size: 0.73rem;
+    color: var(--shell-text-muted);
+    line-height: 1.45;
+    margin: 0;
+}
+
+/* Hộp thoại so sánh khi phát hiện lệch dữ liệu giữa Máy và Đám mây */
+.cloud-conflict-compare {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+
+.cloud-compare-card {
+    padding: 12px 14px;
+    border-radius: 13px;
+    border: 1.5px solid var(--shell-border);
+    background-color: var(--shell-bg);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.cloud-compare-card.is-cloud {
+    background: var(--shell-surface-soft);
+    border-color: var(--shell-accent-strong);
+}
+
+.cloud-compare-head {
+    font-size: 0.82rem;
+    font-weight: 800;
+    color: var(--shell-text);
+}
+
+.cloud-compare-stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    font-size: 0.86rem;
+    color: var(--shell-text);
+}
+
+.cloud-compare-meta {
+    font-size: 0.74rem;
+    color: var(--shell-text-muted);
+    line-height: 1.4;
+}
+
+.cloud-choice-card.is-recommended {
+    border-color: var(--shell-accent-strong);
+    background: var(--shell-surface-soft);
+}
+
+@media (max-width: 768px) {
+    .shell-cloud-btn {
+        padding: 5px 9px;
+        font-size: 0.74rem;
+    }
+
+    .shell-cloud-label {
+        max-width: 72px;
+    }
+
+    .shell-cloud-popover {
+        right: -46px;
+        width: 264px;
+    }
+
+    .cloud-conflict-compare {
+        grid-template-columns: 1fr;
+    }
+}
+
 /* Tôn trọng cài đặt giảm chuyển động của hệ điều hành */
 @media (prefers-reduced-motion: reduce) {
     .xmas-flake,
     .xmas-orn-sway,
-    .home-xmas-tree-wrap {
+    .home-xmas-tree-wrap,
+    .cloud-status-dot {
         animation: none !important;
     }
 }

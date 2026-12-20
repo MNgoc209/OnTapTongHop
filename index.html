@@ -348,73 +348,133 @@
             <h1 class="shell-page-title" id="shell-page-title">Trang chủ</h1>
           </div>
 
-          <!-- Nút & bảng chọn Theme nhanh ngay góc trên bên phải (không cần cuộn Sidebar) -->
-          <div class="shell-theme-quick-wrap" id="shell-theme-quick-wrap">
-            <button
-              type="button"
-              class="shell-pill shell-theme-quick-btn"
-              id="shell-theme-quick-btn"
-              aria-haspopup="true"
-              aria-expanded="false"
-              title="Bấm để đổi nhanh bộ màu, Sáng/Tối & Tuyết rơi"
-            >
-              <span id="shell-pill-label">App Shell • Cầu vồng Pastel</span>
-              <span class="shell-theme-quick-caret" aria-hidden="true">▾</span>
-            </button>
+          <div class="shell-topbar-right">
+            <!-- Cụm nút & bảng quản lý Tài khoản Google / Đồng bộ đám mây -->
+            <div class="shell-cloud-wrap" id="shell-cloud-wrap">
+              <button
+                type="button"
+                class="shell-cloud-btn"
+                id="shell-cloud-btn"
+                aria-haspopup="true"
+                aria-expanded="false"
+                title="Đăng nhập Google để đồng bộ dữ liệu giữa các thiết bị"
+              >
+                <span
+                  class="cloud-status-dot is-idle"
+                  id="shell-cloud-dot"
+                  aria-hidden="true"
+                ></span>
+                <span
+                  id="shell-cloud-avatar-slot"
+                  style="display: inline-flex; align-items: center"
+                  >☁️</span
+                >
+                <span class="shell-cloud-label" id="shell-cloud-label"
+                  >Đăng nhập</span
+                >
+                <span class="shell-theme-quick-caret" aria-hidden="true"
+                  >▾</span
+                >
+              </button>
 
-            <div
-              class="shell-theme-popover"
-              id="shell-theme-popover"
-              role="menu"
-              aria-label="Chọn nhanh giao diện"
-            >
-              <div class="shell-theme-popover-head">🎨 Đổi nhanh giao diện</div>
-              <div class="shell-palette-group">
-                <button
-                  type="button"
-                  class="shell-palette-btn"
-                  data-palette-btn="pink"
-                >
-                  🌸 Hồng
-                </button>
-                <button
-                  type="button"
-                  class="shell-palette-btn active"
-                  data-palette-btn="rainbow"
-                >
-                  🌈 Cầu vồng
-                </button>
-                <button
-                  type="button"
-                  class="shell-palette-btn"
-                  data-palette-btn="xmas-snow"
-                >
-                  ❄️ Tuyết hồng
-                </button>
-                <button
-                  type="button"
-                  class="shell-palette-btn"
-                  data-palette-btn="xmas-berry"
-                >
-                  🍓 Noel kẹo
-                </button>
+              <div
+                class="shell-cloud-popover"
+                id="shell-cloud-popover"
+                role="dialog"
+                aria-label="Đồng bộ tài khoản Google"
+              >
+                <div class="cloud-status-box">
+                  <span
+                    class="cloud-status-dot is-idle"
+                    aria-hidden="true"
+                  ></span>
+                  <span>Chưa đăng nhập (lưu trên máy)</span>
+                </div>
+                <div class="cloud-popover-actions">
+                  <button
+                    type="button"
+                    class="shell-action-btn"
+                    id="cloud-signin-btn"
+                  >
+                    ☁️ Đăng nhập bằng Google
+                  </button>
+                </div>
+                <p class="cloud-popover-note">
+                  Chưa đăng nhập vẫn dùng và lưu offline bình thường trên máy này.
+                </p>
               </div>
-              <div class="shell-theme-popover-actions">
-                <button
-                  type="button"
-                  class="shell-snow-btn"
-                  data-snow-toggle
-                  aria-pressed="true"
+            </div>
+
+            <!-- Nút & bảng chọn Theme nhanh ngay góc trên bên phải (không cần cuộn Sidebar) -->
+            <div class="shell-theme-quick-wrap" id="shell-theme-quick-wrap">
+              <button
+                type="button"
+                class="shell-pill shell-theme-quick-btn"
+                id="shell-theme-quick-btn"
+                aria-haspopup="true"
+                aria-expanded="false"
+                title="Bấm để đổi nhanh bộ màu, Sáng/Tối & Tuyết rơi"
+              >
+                <span id="shell-pill-label">App Shell • Cầu vồng Pastel</span>
+                <span class="shell-theme-quick-caret" aria-hidden="true"
+                  >▾</span
                 >
-                  ❄️ Tuyết rơi: Bật
-                </button>
-                <button
-                  type="button"
-                  class="shell-theme-btn"
-                  data-theme-toggle
-                >
-                  🌙 Chế độ Tối
-                </button>
+              </button>
+
+              <div
+                class="shell-theme-popover"
+                id="shell-theme-popover"
+                role="menu"
+                aria-label="Chọn nhanh giao diện"
+              >
+                <div class="shell-theme-popover-head">🎨 Đổi nhanh giao diện</div>
+                <div class="shell-palette-group">
+                  <button
+                    type="button"
+                    class="shell-palette-btn"
+                    data-palette-btn="pink"
+                  >
+                    🌸 Hồng
+                  </button>
+                  <button
+                    type="button"
+                    class="shell-palette-btn active"
+                    data-palette-btn="rainbow"
+                  >
+                    🌈 Cầu vồng
+                  </button>
+                  <button
+                    type="button"
+                    class="shell-palette-btn"
+                    data-palette-btn="xmas-snow"
+                  >
+                    ❄️ Tuyết hồng
+                  </button>
+                  <button
+                    type="button"
+                    class="shell-palette-btn"
+                    data-palette-btn="xmas-berry"
+                  >
+                    🍓 Noel kẹo
+                  </button>
+                </div>
+                <div class="shell-theme-popover-actions">
+                  <button
+                    type="button"
+                    class="shell-snow-btn"
+                    data-snow-toggle
+                    aria-pressed="true"
+                  >
+                    ❄️ Tuyết rơi: Bật
+                  </button>
+                  <button
+                    type="button"
+                    class="shell-theme-btn"
+                    data-theme-toggle
+                  >
+                    🌙 Chế độ Tối
+                  </button>
+                </div>
               </div>
             </div>
           </div>
