@@ -170,14 +170,190 @@ const EXPORT_COLUMNS = [
 ];
 
 /**
- * Bỏ dấu tiếng Việt để so khớp tên cột linh hoạt dù có dấu hay không dấu
+ * Kiểm tra các từ đã có trong kho có bị lệch thứ tự so với quy tắc "cuối file lên đầu" không.
+ * Chỉ đối chiếu trên tập các từ trùng khớp trong file (giữ nguyên vị trí các từ tạo lẻ từ form).
  */
-function stripVietnameseTones(str) {
-  return String(str || '')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/đ/g, 'd')
-    .replace(/Đ/g, 'D');
+function analyzeVocabOrderMismatch(drafts, existingList) {
+  const keyToIndex = new Map();
+  existingList.forEach((item, idx) => {
+    const key = buildVocabDedupKey(item.kanji, item.reading);
+    if (key && !keyToIndex.has(key)) {
+      keyToIndex.set(key, idx);
+    }
+  });
+
+  const seenFileKeys = new Set();
+  const matchedKeysInFileOrder = [];
+  drafts.forEach((d) => {
+    const key = buildVocabDedupKey(d.kanji, d.reading);
+    if (!key || seenFileKeys.has(key)) return;
+    seenFileKeys.add(key);
+    if (keyToIndex.has(key)) {
+      matchedKeysInFileOrder.push(key);
+    }
+  });
+
+  if (matchedKeysInFileOrder.length < 2) {
+    return { misplacedCount: 0, matchedCount: matchedKeysInFileOrder.length };
+  }
+
+  const expectedKeysOrder = [...matchedKeysInFileOrder].reverse();
+  const slots = matchedKeysInFileOrder
+    .map((k) => keyToIndex.get(k))
+    .sort((a, b) => a - b);
+
+  let misplacedCount = 0;
+  for (let i = 0; i < slots.length; i++) {
+    const curItem = existingList[slots[i]];
+    const expectedItem = existingList[keyToIndex.get(expectedKeysOrder[i])];
+    if (curItem !== expectedItem) {
+      misplacedCount++;
+    }
+  }
+
+  return { misplacedCount, matchedCount: matchedKeysInFileOrder.length };
+}
+
+/**
+ * Hợp nhất danh sách từ vựng mới vào kho hiện tại theo chế độ xử lý trùng:
+ * - Quy tắc thứ tự: từ mới (nhập file hoặc dán mẫu AI) đẩy lên đầu (cuối file lên đầu: a, b, c -> c, b, a)
+ * - Khi bật syncOrder (chế độ skip / update): tự kiểm tra & sắp lại thứ tự các từ trùng bị lệch (VD: c, b, a, d -> d, c, b, a)
+ *   nhưng vẫn giữ nguyên 100% Lv, lịch SRS, số lần đúng/sai, chip liên kết & vị trí các từ không có trong file.
+ * - 'skip': Bỏ qua nội dung từ trùng (vẫn sắp lại thứ tự nếu lệch)
+ * - 'update': Cập nhật 8 cột nội dung cho từ trùng, GIỮ NGUYÊN Lv, lịch SRS, thống kê & chip liên kết thủ công
+ * - 'keep': Vẫn thêm mới dù trùng
+ */
+function commitVocabDrafts(
+  drafts,
+  {
+    duplicateMode = 'skip',
+    defaultLevel = 0,
+    preserveBackupMeta = false,
+    syncOrder = true
+  } = {}
+) {
+  const existingList = getVocabList().map((item) => ({ ...item }));
+  const keyToRef = new Map();
+  const keyToExistingIndex = new Map();
+  const usedIds = new Set();
+
+  existingList.forEach((item, idx) => {
+    if (item.id) usedIds.add(item.id);
+    const key = buildVocabDedupKey(item.kanji, item.reading);
+    if (key && !keyToRef.has(key)) {
+      keyToRef.set(key, item);
+      keyToExistingIndex.set(key, idx);
+    }
+  });
+
+  // Ghi nhận thứ tự xuất hiện của các từ đã tồn tại trong kho để đối chiếu sắp xếp lại nếu lệch
+  const seenFileKeys = new Set();
+  const matchedKeysInFileOrder = [];
+  drafts.forEach((d) => {
+    const key = buildVocabDedupKey(d.kanji, d.reading);
+    if (!key || seenFileKeys.has(key)) return;
+    seenFileKeys.add(key);
+    if (keyToExistingIndex.has(key)) {
+      matchedKeysInFileOrder.push(key);
+    }
+  });
+
+  // Gom các từ mới theo kiểu đẩy lên đầu (unshift) để không làm lệch tham chiếu khi cập nhật từ trùng
+  const prependedItems = [];
+  let added = 0;
+  let updated = 0;
+  let skipped = 0;
+
+  drafts.forEach((d) => {
+    const key = buildVocabDedupKey(d.kanji, d.reading);
+    const existingRef = key ? keyToRef.get(key) : undefined;
+    const isDup = Boolean(existingRef);
+
+    if (isDup && duplicateMode === 'skip') {
+      skipped++;
+      return;
+    }
+
+    if (isDup && duplicateMode === 'update') {
+      existingRef.kanji = d.kanji || existingRef.kanji;
+      existingRef.reading = d.reading || existingRef.reading;
+      existingRef.pos = d.pos || existingRef.pos;
+      existingRef.meaning = d.meaning || existingRef.meaning;
+      existingRef.extra = d.extra || existingRef.extra;
+      existingRef.synonyms = d.synonyms || existingRef.synonyms;
+      existingRef.antonyms = d.antonyms || existingRef.antonyms;
+      existingRef.relatedGrammar = d.relatedGrammar || existingRef.relatedGrammar;
+      updated++;
+      return;
+    }
+
+    const lv =
+      d.level !== null && d.level !== undefined
+        ? clampLevel(d.level)
+        : clampLevel(defaultLevel);
+    const assignedId =
+      preserveBackupMeta && d.id && !usedIds.has(d.id) ? d.id : createId('tv');
+    usedIds.add(assignedId);
+
+    const newItem = {
+      id: assignedId,
+      kanji: d.kanji || '',
+      reading: d.reading || '',
+      pos: d.pos || '',
+      meaning: d.meaning || '',
+      extra: d.extra || '',
+      synonyms: d.synonyms || '',
+      synonymIds: preserveBackupMeta && Array.isArray(d.synonymIds) ? d.synonymIds : [],
+      antonyms: d.antonyms || '',
+      antonymIds: preserveBackupMeta && Array.isArray(d.antonymIds) ? d.antonymIds : [],
+      relatedGrammar: d.relatedGrammar || '',
+      relatedGrammarIds:
+        preserveBackupMeta && Array.isArray(d.relatedGrammarIds)
+          ? d.relatedGrammarIds
+          : [],
+      level: lv,
+      nextReviewAt:
+        preserveBackupMeta && Number.isFinite(d.nextReviewAt)
+          ? d.nextReviewAt
+          : calcNextReviewAt(lv),
+      correctCount: Number.isFinite(d.correctCount) ? d.correctCount : 0,
+      wrongCount: Number.isFinite(d.wrongCount) ? d.wrongCount : 0
+    };
+
+    prependedItems.unshift(newItem);
+    if (key && !keyToRef.has(key)) {
+      keyToRef.set(key, newItem);
+    }
+    added++;
+  });
+
+  // Kiểm tra & sắp lại đúng thứ tự cuối file lên đầu cho nhóm các từ trùng đã có trong kho
+  let reordered = 0;
+  if (syncOrder && duplicateMode !== 'keep' && matchedKeysInFileOrder.length >= 2) {
+    const expectedKeysOrder = [...matchedKeysInFileOrder].reverse();
+    const slots = matchedKeysInFileOrder
+      .map((k) => keyToExistingIndex.get(k))
+      .sort((a, b) => a - b);
+    const itemByMatchedKey = new Map(
+      matchedKeysInFileOrder.map((k) => [k, existingList[keyToExistingIndex.get(k)]])
+    );
+
+    for (let i = 0; i < slots.length; i++) {
+      if (existingList[slots[i]] !== itemByMatchedKey.get(expectedKeysOrder[i])) {
+        reordered++;
+      }
+    }
+
+    if (reordered > 0) {
+      slots.forEach((slotIdx, i) => {
+        existingList[slotIdx] = itemByMatchedKey.get(expectedKeysOrder[i]);
+      });
+    }
+  }
+
+  const nextList = [...prependedItems, ...existingList];
+  saveVocabList(nextList);
+  return { added, updated, skipped, reordered, total: nextList.length };
 }
 
 /**
@@ -1189,8 +1365,9 @@ export const VocabIO = {
    * 1. HỘP THOẠI DÁN MẪU AI TỪ VỰNG (Hỗ trợ Bảng Markdown có xuống dòng thật / <br>, Bảng Tab & Khối ###)
    */
   openPasteAIModal(onImported = null) {
+    const existingList = getVocabList();
     const existingKeys = new Set(
-      getVocabList().map((v) => buildVocabDedupKey(v.kanji, v.reading))
+      existingList.map((v) => buildVocabDedupKey(v.kanji, v.reading))
     );
 
     let parsedState = { format: null, formatLabel: '', items: [], errors: [] };
@@ -1231,6 +1408,13 @@ export const VocabIO = {
         </div>
       </div>
 
+      <div class="quiz-option-row" style="margin: 0;">
+        <label class="quiz-checkbox-label">
+          <input type="checkbox" id="tv-ai-sync-order" checked />
+          <span>🔀 Tự kiểm tra &amp; sắp lại thứ tự từ trùng theo bảng (cuối bảng lên đầu)</span>
+        </label>
+      </div>
+
       <div id="tv-ai-preview-area"></div>
     `;
 
@@ -1249,6 +1433,7 @@ export const VocabIO = {
         const textarea = bodyEl.querySelector('#tv-ai-paste-input');
         const dupSelect = bodyEl.querySelector('#tv-ai-dup-mode');
         const lvSelect = bodyEl.querySelector('#tv-ai-default-lv');
+        const syncOrderCheckbox = bodyEl.querySelector('#tv-ai-sync-order');
         const previewArea = bodyEl.querySelector('#tv-ai-preview-area');
         const confirmBtn = footerEl.querySelector('#tv-ai-confirm-btn');
 
@@ -1264,6 +1449,9 @@ export const VocabIO = {
           }
 
           const dupMode = dupSelect.value;
+          const canSyncOrder = syncOrderCheckbox.checked && dupMode !== 'keep';
+          syncOrderCheckbox.disabled = dupMode === 'keep';
+
           let dupCount = 0;
           const annotated = parsedState.items.map((item) => {
             const isDup = existingKeys.has(buildVocabDedupKey(item.kanji, item.reading));
@@ -1273,6 +1461,10 @@ export const VocabIO = {
 
           const newCount = annotated.length - dupCount;
           const actionableCount = dupMode === 'skip' ? newCount : annotated.length;
+          const orderInfo = canSyncOrder
+            ? analyzeVocabOrderMismatch(parsedState.items, existingList)
+            : { misplacedCount: 0, matchedCount: 0 };
+          const hasOrderFix = orderInfo.misplacedCount > 0;
 
           if (annotated.length === 0) {
             previewArea.innerHTML = `
@@ -1357,6 +1549,7 @@ export const VocabIO = {
               ${parsedState.formatLabel ? `<span class="io-stat-pill">${parsedState.formatLabel}</span>` : ''}
               <span class="io-stat-pill ok">✓ Hợp lệ: ${annotated.length} từ</span>
               ${dupCount > 0 ? `<span class="io-stat-pill dup">⚠️ Trùng kho: ${dupCount}</span>` : ''}
+              ${hasOrderFix ? `<span class="io-stat-pill dup">🔀 Lệch thứ tự: ${orderInfo.misplacedCount} từ</span>` : ''}
               ${parsedState.errors.length > 0 ? `<span class="io-stat-pill err">✕ Lỗi: ${parsedState.errors.length}</span>` : ''}
             </div>
             <div class="gm-paste-preview-list">
@@ -1366,25 +1559,33 @@ export const VocabIO = {
             ${errorNote}
           `;
 
-          confirmBtn.disabled = actionableCount === 0;
-          if (actionableCount === 0) {
-            confirmBtn.textContent = 'Tất cả đều trùng (đổi chế độ trùng ở trên)';
+          confirmBtn.disabled = actionableCount === 0 && !hasOrderFix;
+          if (actionableCount === 0 && hasOrderFix) {
+            confirmBtn.textContent = `🔀 Sắp lại thứ tự ${orderInfo.misplacedCount} từ`;
+          } else if (actionableCount === 0) {
+            confirmBtn.textContent = 'Tất cả đều trùng & đúng thứ tự';
           } else if (dupMode === 'update' && dupCount > 0) {
-            confirmBtn.textContent = `💾 Nhập ${newCount} mới · Cập nhật ${dupCount}`;
+            confirmBtn.textContent = hasOrderFix
+              ? `💾 Nhập ${newCount} mới · Cập nhật ${dupCount} · Sắp thứ tự`
+              : `💾 Nhập ${newCount} mới · Cập nhật ${dupCount}`;
           } else {
-            confirmBtn.textContent = `💾 Nhập ${actionableCount} từ vào kho`;
+            confirmBtn.textContent = hasOrderFix
+              ? `💾 Nhập ${actionableCount} từ · Sắp lại thứ tự`
+              : `💾 Nhập ${actionableCount} từ vào kho`;
           }
         };
 
         textarea.addEventListener('input', renderPreview);
         dupSelect.addEventListener('change', renderPreview);
+        syncOrderCheckbox.addEventListener('change', renderPreview);
 
         confirmBtn.addEventListener('click', () => {
           if (parsedState.items.length === 0) return;
           const res = commitVocabDrafts(parsedState.items, {
             duplicateMode: dupSelect.value,
             defaultLevel: clampLevel(lvSelect.value),
-            preserveBackupMeta: false
+            preserveBackupMeta: false,
+            syncOrder: syncOrderCheckbox.checked
           });
 
           closeIOModal();
@@ -1392,6 +1593,7 @@ export const VocabIO = {
           const parts = [];
           if (res.added > 0) parts.push(`thêm ${res.added} từ mới`);
           if (res.updated > 0) parts.push(`cập nhật ${res.updated} từ`);
+          if (res.reordered > 0) parts.push(`sắp lại thứ tự ${res.reordered} từ`);
           if (res.skipped > 0) parts.push(`bỏ qua ${res.skipped} từ trùng`);
 
           showToast(`✅ Đã ${parts.join(', ') || 'hoàn tất nhập dữ liệu'}!`);
@@ -1407,8 +1609,9 @@ export const VocabIO = {
    * 2. HỘP THOẠI NHẬP TỆP TỪ VỰNG (.xlsx, .xls, .csv, .json)
    */
   openImportModal(onImported = null) {
+    const existingList = getVocabList();
     const existingKeys = new Set(
-      getVocabList().map((v) => buildVocabDedupKey(v.kanji, v.reading))
+      existingList.map((v) => buildVocabDedupKey(v.kanji, v.reading))
     );
 
     let loadedItems = [];
@@ -1451,6 +1654,13 @@ export const VocabIO = {
         </div>
       </div>
 
+      <div class="quiz-option-row" style="margin: 0;">
+        <label class="quiz-checkbox-label">
+          <input type="checkbox" id="tv-import-sync-order" checked />
+          <span>🔀 Tự kiểm tra &amp; sắp lại thứ tự từ trùng theo file (cuối file lên đầu)</span>
+        </label>
+      </div>
+
       <div id="tv-import-preview"></div>
     `;
 
@@ -1471,6 +1681,7 @@ export const VocabIO = {
         const dropTitle = bodyEl.querySelector('#tv-dropzone-title');
         const dupSelect = bodyEl.querySelector('#tv-import-dup-mode');
         const lvSelect = bodyEl.querySelector('#tv-import-default-lv');
+        const syncOrderCheckbox = bodyEl.querySelector('#tv-import-sync-order');
         const previewEl = bodyEl.querySelector('#tv-import-preview');
         const confirmBtn = footerEl.querySelector('#tv-import-confirm-btn');
 
@@ -1486,6 +1697,9 @@ export const VocabIO = {
           }
 
           const dupMode = dupSelect.value;
+          const canSyncOrder = syncOrderCheckbox.checked && dupMode !== 'keep';
+          syncOrderCheckbox.disabled = dupMode === 'keep';
+
           let dupCount = 0;
           const annotated = loadedItems.map((item) => {
             const isDup = existingKeys.has(buildVocabDedupKey(item.kanji, item.reading));
@@ -1495,6 +1709,10 @@ export const VocabIO = {
 
           const newCount = annotated.length - dupCount;
           const actionableCount = dupMode === 'skip' ? newCount : annotated.length;
+          const orderInfo = canSyncOrder
+            ? analyzeVocabOrderMismatch(loadedItems, existingList)
+            : { misplacedCount: 0, matchedCount: 0 };
+          const hasOrderFix = orderInfo.misplacedCount > 0;
 
           const rowsHtml = annotated
             .slice(0, 8)
@@ -1516,6 +1734,7 @@ export const VocabIO = {
               ${detectedMeta ? `<span class="io-stat-pill">${escapeHTML(detectedMeta)}</span>` : ''}
               <span class="io-stat-pill ok">✓ Hợp lệ: ${annotated.length}</span>
               ${dupCount > 0 ? `<span class="io-stat-pill dup">⚠️ Trùng: ${dupCount}</span>` : ''}
+              ${hasOrderFix ? `<span class="io-stat-pill dup">🔀 Lệch thứ tự: ${orderInfo.misplacedCount} từ</span>` : ''}
               ${loadedErrors.length > 0 ? `<span class="io-stat-pill err">✕ Lỗi: ${loadedErrors.length}</span>` : ''}
             </div>
             ${
@@ -1549,15 +1768,21 @@ export const VocabIO = {
             }
           `;
 
-          confirmBtn.disabled = actionableCount === 0;
-          if (annotated.length > 0 && actionableCount === 0) {
-            confirmBtn.textContent = 'Tất cả đều trùng (đổi chế độ trùng ở trên)';
+          confirmBtn.disabled = actionableCount === 0 && !hasOrderFix;
+          if (annotated.length > 0 && actionableCount === 0 && hasOrderFix) {
+            confirmBtn.textContent = `🔀 Sắp lại thứ tự ${orderInfo.misplacedCount} từ`;
+          } else if (annotated.length > 0 && actionableCount === 0) {
+            confirmBtn.textContent = 'Tất cả đều trùng & đúng thứ tự';
           } else if (actionableCount === 0) {
             confirmBtn.textContent = 'Không có từ hợp lệ để nhập';
           } else if (dupMode === 'update' && dupCount > 0) {
-            confirmBtn.textContent = `📥 Nhập ${newCount} mới · Cập nhật ${dupCount}`;
+            confirmBtn.textContent = hasOrderFix
+              ? `📥 Nhập ${newCount} mới · Cập nhật ${dupCount} · Sắp thứ tự`
+              : `📥 Nhập ${newCount} mới · Cập nhật ${dupCount}`;
           } else {
-            confirmBtn.textContent = `📥 Nhập ${actionableCount} từ vào kho`;
+            confirmBtn.textContent = hasOrderFix
+              ? `📥 Nhập ${actionableCount} từ · Sắp lại thứ tự`
+              : `📥 Nhập ${actionableCount} từ vào kho`;
           }
         };
 
@@ -1704,19 +1929,22 @@ export const VocabIO = {
         });
 
         dupSelect.addEventListener('change', renderPreview);
+        syncOrderCheckbox.addEventListener('change', renderPreview);
 
         confirmBtn.addEventListener('click', () => {
           if (loadedItems.length === 0) return;
           const res = commitVocabDrafts(loadedItems, {
             duplicateMode: dupSelect.value,
             defaultLevel: clampLevel(lvSelect.value),
-            preserveBackupMeta: isJsonBackup
+            preserveBackupMeta: isJsonBackup,
+            syncOrder: syncOrderCheckbox.checked
           });
 
           closeIOModal();
           const parts = [];
           if (res.added > 0) parts.push(`thêm ${res.added} từ mới`);
           if (res.updated > 0) parts.push(`cập nhật ${res.updated} từ`);
+          if (res.reordered > 0) parts.push(`sắp lại thứ tự ${res.reordered} từ`);
           if (res.skipped > 0) parts.push(`bỏ qua ${res.skipped} từ trùng`);
 
           showToast(`✅ Đã ${parts.join(', ') || 'hoàn tất nhập file'}!`);
