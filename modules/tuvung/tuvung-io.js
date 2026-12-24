@@ -370,6 +370,17 @@ function normalizeHeaderKey(raw) {
 }
 
 /**
+ * Bỏ dấu tiếng Việt để đối chiếu linh hoạt tên cột có dấu / không dấu
+ */
+function stripVietnameseTones(str = '') {
+  return String(str)
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D');
+}
+
+/**
  * Ánh xạ tên cột thô sang tên trường chuẩn của kho Từ vựng
  */
 function mapHeaderToField(rawHeader) {
@@ -1163,103 +1174,6 @@ function parseMatrixRows(matrix) {
   });
 
   return { items, errors, detectedHeaders };
-}
-
-/**
- * Hợp nhất danh sách từ vựng mới vào kho hiện tại theo chế độ xử lý trùng:
- * - Quy tắc thứ tự: từ mới (nhập file hoặc dán mẫu AI) được đẩy dần lên đầu danh sách (cuối file lên đầu: a, b, c -> c, b, a)
- * - 'skip': Bỏ qua từ trùng
- * - 'update': Cập nhật 8 cột nội dung cho từ trùng, GIỮ NGUYÊN Lv, lịch SRS, thống kê & chip liên kết thủ công
- * - 'keep': Vẫn thêm mới dù trùng
- */
-function commitVocabDrafts(
-  drafts,
-  { duplicateMode = 'skip', defaultLevel = 0, preserveBackupMeta = false } = {}
-) {
-  const existingList = getVocabList().map((item) => ({ ...item }));
-  const keyToRef = new Map();
-  const usedIds = new Set();
-
-  existingList.forEach((item) => {
-    if (item.id) usedIds.add(item.id);
-    const key = buildVocabDedupKey(item.kanji, item.reading);
-    if (key && !keyToRef.has(key)) {
-      keyToRef.set(key, item);
-    }
-  });
-
-  // Gom các từ mới theo kiểu đẩy lên đầu (unshift) để không làm lệch tham chiếu khi cập nhật từ trùng
-  const prependedItems = [];
-  let added = 0;
-  let updated = 0;
-  let skipped = 0;
-
-  drafts.forEach((d) => {
-    const key = buildVocabDedupKey(d.kanji, d.reading);
-    const existingRef = key ? keyToRef.get(key) : undefined;
-    const isDup = Boolean(existingRef);
-
-    if (isDup && duplicateMode === 'skip') {
-      skipped++;
-      return;
-    }
-
-    if (isDup && duplicateMode === 'update') {
-      existingRef.kanji = d.kanji || existingRef.kanji;
-      existingRef.reading = d.reading || existingRef.reading;
-      existingRef.pos = d.pos || existingRef.pos;
-      existingRef.meaning = d.meaning || existingRef.meaning;
-      existingRef.extra = d.extra || existingRef.extra;
-      existingRef.synonyms = d.synonyms || existingRef.synonyms;
-      existingRef.antonyms = d.antonyms || existingRef.antonyms;
-      existingRef.relatedGrammar = d.relatedGrammar || existingRef.relatedGrammar;
-      updated++;
-      return;
-    }
-
-    const lv =
-      d.level !== null && d.level !== undefined
-        ? clampLevel(d.level)
-        : clampLevel(defaultLevel);
-    const assignedId =
-      preserveBackupMeta && d.id && !usedIds.has(d.id) ? d.id : createId('tv');
-    usedIds.add(assignedId);
-
-    const newItem = {
-      id: assignedId,
-      kanji: d.kanji || '',
-      reading: d.reading || '',
-      pos: d.pos || '',
-      meaning: d.meaning || '',
-      extra: d.extra || '',
-      synonyms: d.synonyms || '',
-      synonymIds: preserveBackupMeta && Array.isArray(d.synonymIds) ? d.synonymIds : [],
-      antonyms: d.antonyms || '',
-      antonymIds: preserveBackupMeta && Array.isArray(d.antonymIds) ? d.antonymIds : [],
-      relatedGrammar: d.relatedGrammar || '',
-      relatedGrammarIds:
-        preserveBackupMeta && Array.isArray(d.relatedGrammarIds)
-          ? d.relatedGrammarIds
-          : [],
-      level: lv,
-      nextReviewAt:
-        preserveBackupMeta && Number.isFinite(d.nextReviewAt)
-          ? d.nextReviewAt
-          : calcNextReviewAt(lv),
-      correctCount: Number.isFinite(d.correctCount) ? d.correctCount : 0,
-      wrongCount: Number.isFinite(d.wrongCount) ? d.wrongCount : 0
-    };
-
-    prependedItems.unshift(newItem);
-    if (key && !keyToRef.has(key)) {
-      keyToRef.set(key, newItem);
-    }
-    added++;
-  });
-
-  const nextList = [...prependedItems, ...existingList];
-  saveVocabList(nextList);
-  return { added, updated, skipped, total: nextList.length };
 }
 
 function getDateStamp() {
