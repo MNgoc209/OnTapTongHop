@@ -26,6 +26,7 @@ import {
 } from './tuvung-data.js';
 import {
   getGrammarList,
+  stripFurigana,
   renderGrammarMarkdown
 } from '../nguphap/nguphap-data.js';
 import { NguPhapListModule } from '../nguphap/nguphap-list.js';
@@ -865,10 +866,8 @@ export const TuVungListModule = {
               if (v.id === item.id) return false;
               if (idList.includes(v.id)) return false;
               if (!q) return true;
-              return [v.kanji, v.reading, v.meaning]
-                .join(' ')
-                .toLowerCase()
-                .includes(q);
+              const joined = `${v.kanji} ${v.reading} ${v.meaning}`;
+              return `${joined} ${stripFurigana(joined)}`.toLowerCase().includes(q);
             });
 
             if (candidates.length === 0) {
@@ -954,10 +953,8 @@ export const TuVungListModule = {
             const candidates = allGrammar.filter((g) => {
               if (idList.includes(g.id)) return false;
               if (!q) return true;
-              return [g.pattern, g.group, g.meaning, g.formation]
-                .join(' ')
-                .toLowerCase()
-                .includes(q);
+              const joined = `${g.pattern} ${g.group} ${g.meaning} ${g.formation}`;
+              return `${joined} ${stripFurigana(joined)}`.toLowerCase().includes(q);
             });
 
             if (candidates.length === 0) {
@@ -1149,7 +1146,7 @@ export const TuVungListModule = {
         .map((g) => `${g.pattern} ${g.group}`)
         .join(' ');
 
-      const haystack = [
+      const rawJoined = [
         item.kanji,
         item.reading,
         item.pos,
@@ -1160,9 +1157,10 @@ export const TuVungListModule = {
         item.relatedGrammar || '',
         linkedWordsText,
         linkedGrammarText
-      ]
-        .join(' ')
-        .toLowerCase();
+      ].join(' ');
+
+      // Gộp cả bản gốc lẫn bản bỏ furigana `Kanji(kana)` để gõ Kanji liền như 繰り返し, 見逃し配信 vẫn khớp 100%
+      const haystack = `${rawJoined} ${stripFurigana(rawJoined)}`.toLowerCase();
 
       if (this.searchMode === 'and') {
         return activeTerms.every((term) => haystack.includes(term));
@@ -1230,7 +1228,7 @@ export const TuVungListModule = {
       clearBtn.style.display = hasAnySearch ? 'inline-flex' : 'none';
     }
 
-    // 2. Cập nhật thanh nút hành động (có thêm nút ⚡ Đổi Lv hàng loạt khi chọn từ)
+    // 2. Cập nhật thanh nút hành động (gồm nút ⚡ Đổi Lv hàng loạt khi chọn từ & 📋 Dán mẫu AI)
     const hasAnyDetails = (i) =>
       Boolean(
         i.extra ||
@@ -1311,6 +1309,7 @@ export const TuVungListModule = {
       `
           : ''
       }
+      <button type="button" class="shell-secondary-btn" id="tv-paste-ai-btn" title="Dán nhanh bảng từ vựng Markdown / Tab / Khối từ AI">📋 Dán mẫu AI</button>
       <button type="button" class="shell-secondary-btn" id="tv-import-btn">📥 Nhập file</button>
       <button type="button" class="shell-secondary-btn" id="tv-export-btn">📤 Xuất file</button>
       <button type="button" class="shell-action-btn" id="tv-add-btn">➕ Thêm từ vựng</button>
@@ -1372,7 +1371,7 @@ export const TuVungListModule = {
     const listEl = this.container.querySelector('#tv-item-list');
     listEl.innerHTML =
       filtered.length === 0
-        ? `<div class="shell-card empty-state">Chưa có từ vựng nào${allItems.length > 0 ? ' khớp từ khóa / bộ lọc hiện tại' : ''}. Hãy bấm <strong>➕ Thêm từ vựng</strong> hoặc <strong>📥 Nhập file</strong> nhé!</div>`
+        ? `<div class="shell-card empty-state">Chưa có từ vựng nào${allItems.length > 0 ? ' khớp từ khóa / bộ lọc hiện tại' : ''}. Hãy bấm <strong>📋 Dán mẫu AI</strong>, <strong>➕ Thêm từ vựng</strong> hoặc <strong>📥 Nhập file</strong> nhé!</div>`
         : filtered
             .map((item) => {
               const hasSyn = Boolean(
@@ -1568,6 +1567,10 @@ export const TuVungListModule = {
         );
       });
     }
+
+    actionsEl.querySelector('#tv-paste-ai-btn').addEventListener('click', () => {
+      VocabIO.openPasteAIModal(() => this.renderDynamic());
+    });
 
     actionsEl.querySelector('#tv-import-btn').addEventListener('click', () => {
       VocabIO.openImportModal(() => this.renderDynamic());
