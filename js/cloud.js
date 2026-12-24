@@ -31,7 +31,8 @@ const PALETTE_LABELS = {
   pink: '🌸 Hồng',
   rainbow: '🌈 Cầu vồng',
   'xmas-snow': '❄️ Tuyết hồng',
-  'xmas-berry': '🍓 Noel kẹo'
+  'xmas-berry': '🍓 Noel kẹo',
+  'blue-floral': '💐 Hoa Xanh'
 };
 
 let sdk = null;
@@ -165,7 +166,7 @@ function normalizeRemoteDoc(rawDoc) {
   const grammar = Array.isArray(rawDoc.grammar) ? rawDoc.grammar : [];
   const rawPrefs = rawDoc.prefs && typeof rawDoc.prefs === 'object' ? rawDoc.prefs : {};
 
-  const allowedPalettes = ['pink', 'rainbow', 'xmas-snow', 'xmas-berry'];
+  const allowedPalettes = ['pink', 'rainbow', 'xmas-snow', 'xmas-berry', 'blue-floral'];
   const allowedFonts = ['sm', 'md', 'lg'];
   const prefs = {
     palette: allowedPalettes.includes(rawPrefs.palette) ? rawPrefs.palette : 'rainbow',

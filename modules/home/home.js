@@ -127,6 +127,99 @@ function renderPinkChristmasTreeSVG(palette) {
   `;
 }
 
+/**
+ * Tạo SVG bó hoa xanh trắng mini thắt nơ lụa xanh cho theme 💐 Hoa Xanh
+ * (Tự thích ứng chế độ Sáng / Tối qua biến CSS --bf-*)
+ */
+function renderBlueFloralBouquetSVG() {
+  return `
+    <div class="home-bouquet-wrap" aria-hidden="true">
+      <svg viewBox="0 0 150 160" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <!-- Lớp giấy gói trong -->
+        <path
+          d="M26 70 C24 52 38 42 58 44 L100 48 C118 52 126 66 122 82 L88 138 C80 146 66 146 58 136 Z"
+          fill="var(--bf-paper-inner)"
+          stroke="var(--bf-paper-stroke)"
+          stroke-width="2.2"
+        />
+
+        <!-- Lá xanh dịu phía sau -->
+        <g fill="var(--bf-leaf)" stroke="var(--bf-leaf-dark)" stroke-width="1.8">
+          <ellipse cx="42" cy="64" rx="13" ry="6" transform="rotate(-45 42 64)" />
+          <ellipse cx="64" cy="48" rx="14" ry="6" transform="rotate(-18 64 48)" />
+          <ellipse cx="94" cy="48" rx="14" ry="6" transform="rotate(24 94 48)" />
+          <ellipse cx="112" cy="66" rx="12" ry="5.5" transform="rotate(48 112 66)" />
+        </g>
+
+        <!-- Hoa 5 cánh xanh pastel bên trái -->
+        <g transform="translate(52 62) scale(0.76)">
+          <circle cx="0" cy="-11" r="9" fill="var(--bf-flower-blue)" stroke="var(--bf-flower-stroke)" stroke-width="2.2" />
+          <circle cx="10.5" cy="-3.2" r="9" fill="var(--bf-flower-blue)" stroke="var(--bf-flower-stroke)" stroke-width="2.2" />
+          <circle cx="6.5" cy="9" r="9" fill="var(--bf-flower-blue)" stroke="var(--bf-flower-stroke)" stroke-width="2.2" />
+          <circle cx="-6.5" cy="9" r="9" fill="var(--bf-flower-blue)" stroke="var(--bf-flower-stroke)" stroke-width="2.2" />
+          <circle cx="-10.5" cy="-3.2" r="9" fill="var(--bf-flower-blue)" stroke="var(--bf-flower-stroke)" stroke-width="2.2" />
+          <circle cx="0" cy="0" r="5" fill="var(--bf-flower-white)" />
+        </g>
+
+        <!-- Hoa trắng nhụy vàng ở giữa -->
+        <g transform="translate(78 55) scale(0.84)">
+          <circle cx="0" cy="-11" r="9" fill="var(--bf-flower-white)" stroke="var(--bf-flower-stroke)" stroke-width="2.2" />
+          <circle cx="10.5" cy="-3.2" r="9" fill="var(--bf-flower-white)" stroke="var(--bf-flower-stroke)" stroke-width="2.2" />
+          <circle cx="6.5" cy="9" r="9" fill="var(--bf-flower-white)" stroke="var(--bf-flower-stroke)" stroke-width="2.2" />
+          <circle cx="-6.5" cy="9" r="9" fill="var(--bf-flower-white)" stroke="var(--bf-flower-stroke)" stroke-width="2.2" />
+          <circle cx="-10.5" cy="-3.2" r="9" fill="var(--bf-flower-white)" stroke="var(--bf-flower-stroke)" stroke-width="2.2" />
+          <circle cx="0" cy="0" r="5" fill="var(--bf-flower-center)" />
+        </g>
+
+        <!-- Hoa xanh đậm hơn bên phải -->
+        <g transform="translate(99 68) scale(0.72)">
+          <circle cx="0" cy="-11" r="9" fill="var(--bf-flower-blue-deep)" stroke="var(--bf-flower-stroke)" stroke-width="2.2" />
+          <circle cx="10.5" cy="-3.2" r="9" fill="var(--bf-flower-blue-deep)" stroke="var(--bf-flower-stroke)" stroke-width="2.2" />
+          <circle cx="6.5" cy="9" r="9" fill="var(--bf-flower-blue-deep)" stroke="var(--bf-flower-stroke)" stroke-width="2.2" />
+          <circle cx="-6.5" cy="9" r="9" fill="var(--bf-flower-blue-deep)" stroke="var(--bf-flower-stroke)" stroke-width="2.2" />
+          <circle cx="-10.5" cy="-3.2" r="9" fill="var(--bf-flower-blue-deep)" stroke="var(--bf-flower-stroke)" stroke-width="2.2" />
+          <circle cx="0" cy="0" r="5" fill="var(--bf-flower-white)" />
+        </g>
+
+        <!-- Hoa xanh phía trước -->
+        <g transform="translate(68 78) scale(0.75)">
+          <circle cx="0" cy="-10.5" r="8.8" fill="var(--bf-flower-blue)" stroke="var(--bf-flower-stroke)" stroke-width="2.2" />
+          <circle cx="10" cy="-3" r="8.8" fill="var(--bf-flower-blue)" stroke="var(--bf-flower-stroke)" stroke-width="2.2" />
+          <circle cx="6" cy="8.5" r="8.8" fill="var(--bf-flower-blue)" stroke="var(--bf-flower-stroke)" stroke-width="2.2" />
+          <circle cx="-6" cy="8.5" r="8.8" fill="var(--bf-flower-blue)" stroke="var(--bf-flower-stroke)" stroke-width="2.2" />
+          <circle cx="-10" cy="-3" r="8.8" fill="var(--bf-flower-blue)" stroke="var(--bf-flower-stroke)" stroke-width="2.2" />
+          <circle cx="0" cy="0" r="4.8" fill="var(--bf-flower-center)" />
+        </g>
+
+        <!-- Nếp gấp giấy gói trắng -->
+        <path
+          d="M28 84 C50 88 68 96 80 108 L68 140 C58 136 38 112 28 84 Z"
+          fill="var(--bf-paper)"
+          stroke="var(--bf-paper-stroke)"
+          stroke-width="2.2"
+          stroke-linejoin="round"
+        />
+        <path
+          d="M120 86 C98 90 80 98 68 112 L80 142 C92 136 112 112 120 86 Z"
+          fill="var(--bf-paper)"
+          stroke="var(--bf-paper-stroke)"
+          stroke-width="2.2"
+          stroke-linejoin="round"
+        />
+
+        <!-- Nơ ruy-băng lụa xanh -->
+        <g transform="translate(74 123) scale(0.78)">
+          <path d="M-4 6 C-12 18 -22 28 -30 33 L-16 36 C-10 30 -3 20 0 10 Z" fill="var(--bf-bow-main)" stroke="var(--bf-bow-stroke)" stroke-width="2.2" />
+          <path d="M4 6 C12 18 22 28 30 33 L16 36 C10 30 3 20 0 10 Z" fill="var(--bf-bow-main)" stroke="var(--bf-bow-stroke)" stroke-width="2.2" />
+          <path d="M-3 -2 C-20 -18 -36 -10 -32 5 C-28 18 -12 12 -3 3 Z" fill="var(--bf-bow-main)" stroke="var(--bf-bow-stroke)" stroke-width="2.3" />
+          <path d="M3 -2 C20 -18 36 -10 32 5 C28 18 12 12 3 3 Z" fill="var(--bf-bow-main)" stroke="var(--bf-bow-stroke)" stroke-width="2.3" />
+          <rect x="-7" y="-6" width="14" height="14" rx="5" fill="var(--bf-bow-highlight)" stroke="var(--bf-bow-stroke)" stroke-width="2.2" />
+        </g>
+      </svg>
+    </div>
+  `;
+}
+
 export const HomeModule = {
   title: 'Trang chủ - Thống kê học tập',
   distTab: 'vocab', // 'vocab' | 'grammar'
@@ -146,15 +239,24 @@ export const HomeModule = {
     const palette =
       document.documentElement.getAttribute('data-palette') || 'rainbow';
     const isXmas = palette === 'xmas-snow' || palette === 'xmas-berry';
+    const isBlueFloral = palette === 'blue-floral';
 
     const welcomeHeading =
-      palette === 'xmas-snow'
-        ? 'Giáng sinh Tuyết hồng vui vẻ! ❄️🎄'
-        : palette === 'xmas-berry'
-          ? 'Berry Christmas ngọt ngào! 🍓🎄'
-          : palette === 'rainbow'
-            ? 'Chào mừng trở lại! 🌈☁️'
-            : 'Chào mừng trở lại! 🌸';
+      palette === 'blue-floral'
+        ? 'Ngày mới trong trẻo nhé! 💐❄️'
+        : palette === 'xmas-snow'
+          ? 'Giáng sinh Tuyết hồng vui vẻ! ❄️🎄'
+          : palette === 'xmas-berry'
+            ? 'Berry Christmas ngọt ngào! 🍓🎄'
+            : palette === 'rainbow'
+              ? 'Chào mừng trở lại! 🌈☁️'
+              : 'Chào mừng trở lại! 🌸';
+
+    const leadDecorHtml = isXmas
+      ? renderPinkChristmasTreeSVG(palette)
+      : isBlueFloral
+        ? renderBlueFloralBouquetSVG()
+        : '';
 
     const dueVocab = getKanjiPracticeEligible(vocabList).filter(
       (i) => getReviewTimeStatus(i).isDue
@@ -221,7 +323,7 @@ export const HomeModule = {
         <div class="shell-card-soft">
           <div class="home-welcome-row">
             <div class="home-welcome-lead">
-              ${isXmas ? renderPinkChristmasTreeSVG(palette) : ''}
+              ${leadDecorHtml}
               <div>
                 <h2 style="margin: 0 0 6px;">${welcomeHeading}</h2>
                 <p style="color: var(--shell-text-muted); margin: 0; font-size: 0.92rem;">

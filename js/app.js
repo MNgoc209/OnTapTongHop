@@ -23,30 +23,41 @@ const ROUTES = {
   'nguphap-review': NguPhapReviewModule
 };
 
+// Thông tin nhận diện cho 5 bộ màu (kèm nhãn riêng cho nút hiệu ứng rơi)
 const PALETTE_META = {
   pink: {
     icon: '🌸',
     pill: 'App Shell • Hồng Pastel',
-    isXmas: false
+    snowOnLabel: '❄️ Tuyết rơi: Bật',
+    snowOffLabel: '❄️ Tuyết rơi: Tắt'
   },
   rainbow: {
     icon: '🌈',
     pill: 'App Shell • Cầu vồng Pastel',
-    isXmas: false
+    snowOnLabel: '❄️ Tuyết rơi: Bật',
+    snowOffLabel: '❄️ Tuyết rơi: Tắt'
   },
   'xmas-snow': {
     icon: '❄️',
     pill: 'App Shell • Tuyết Hồng Noel',
-    isXmas: true
+    snowOnLabel: '❄️ Tuyết rơi: Bật',
+    snowOffLabel: '❄️ Tuyết rơi: Tắt'
   },
   'xmas-berry': {
     icon: '🍓',
     pill: 'App Shell • Noel Kẹo Dâu',
-    isXmas: true
+    snowOnLabel: '❄️ Tuyết rơi: Bật',
+    snowOffLabel: '❄️ Tuyết rơi: Tắt'
+  },
+  'blue-floral': {
+    icon: '💐',
+    pill: 'App Shell • Hoa Xanh',
+    snowOnLabel: '✿ Hoa & Tuyết rơi: Bật',
+    snowOffLabel: '✿ Hoa & Tuyết rơi: Tắt'
   }
 };
 
-// Cấu hình màu & hình dáng bông tuyết (tối ưu 16 hạt trong trẻo, nhẹ máy cho 2 theme Noel Hồng)
+// Cấu hình hạt rơi tối ưu 16 phần tử trên GPU cho Noel Hồng & Hoa Xanh
 const SNOW_CONFIG = {
   'xmas-snow': {
     count: 16,
@@ -57,6 +68,11 @@ const SNOW_CONFIG = {
     count: 16,
     symbols: ['❄', '❅', '✦', '✧', '•'],
     colors: ['#ffffff', '#ffffff', '#ffc2da', '#a3ebd0', '#ffe694']
+  },
+  'blue-floral': {
+    count: 16,
+    symbols: ['✦', '❄', '•', '✿', '✧', '•'],
+    colors: ['#ffffff', '#dff3ff', '#b5e3ff', '#c9fff4', '#ffffff']
   }
 };
 
@@ -93,6 +109,9 @@ const cloudPopover = document.getElementById('shell-cloud-popover');
 let currentModule = null;
 let currentRoute = 'home';
 
+/**
+ * Cập nhật số lượng từ vựng, ngữ pháp và số từ đến hạn ôn trên Sidebar
+ */
 function updateSidebarCounts() {
   const vocab = getVocabList();
   const grammar = getGrammarList();
@@ -302,6 +321,9 @@ function renderCloudUI(state) {
   }
 }
 
+/**
+ * Chuyển đổi màn hình giữa các module
+ */
 export function navigateTo(routeName) {
   currentRoute = routeName;
   const targetModule = ROUTES[routeName] || ROUTES.home;
@@ -334,14 +356,34 @@ export function navigateTo(routeName) {
 }
 
 /**
- * Tạo / dọn lớp bông tuyết rơi nhẹ cho 2 theme Giáng sinh Hồng.
- * Tự động xóa sạch node khi tắt tuyết hoặc đổi sang theme thường để tiết kiệm hiệu năng.
+ * Cập nhật chữ & trạng thái của nút bật/tắt hiệu ứng rơi theo bộ màu hiện tại
+ */
+function updateSnowToggleLabels() {
+  const palette =
+    document.documentElement.getAttribute('data-palette') || 'rainbow';
+  const snowState =
+    document.documentElement.getAttribute('data-snow') || 'on';
+  const meta = PALETTE_META[palette] || PALETTE_META.rainbow;
+  const isOn = snowState === 'on';
+
+  snowToggleButtons.forEach((btn) => {
+    btn.textContent = isOn ? meta.snowOnLabel : meta.snowOffLabel;
+    btn.setAttribute('aria-pressed', isOn ? 'true' : 'false');
+    btn.classList.toggle('is-off', !isOn);
+  });
+}
+
+/**
+ * Tạo / dọn lớp hạt rơi nhẹ (Tuyết cho Noel Hồng, Hoa & Sao/Tuyết cho Hoa Xanh).
+ * Tự động xóa sạch node khi tắt hiệu ứng hoặc đổi sang theme thường để tiết kiệm hiệu năng.
  */
 function syncSnowEffect() {
   if (!snowLayer) return;
 
-  const palette = document.documentElement.getAttribute('data-palette') || 'rainbow';
-  const snowState = document.documentElement.getAttribute('data-snow') || 'on';
+  const palette =
+    document.documentElement.getAttribute('data-palette') || 'rainbow';
+  const snowState =
+    document.documentElement.getAttribute('data-snow') || 'on';
   const cfg = SNOW_CONFIG[palette];
   const prefersReducedMotion =
     window.matchMedia &&
@@ -427,6 +469,7 @@ function applyPalette(palette, shouldRerender = true, persist = true) {
   if (persist) {
     Storage.save('chung', 'palette', safePalette);
   }
+  updateSnowToggleLabels();
   syncSnowEffect();
 
   if (shouldRerender && currentRoute === 'home') {
@@ -438,12 +481,7 @@ function applySnow(snowState, persist = true) {
   const safeSnow = snowState === 'off' ? 'off' : 'on';
   document.documentElement.setAttribute('data-snow', safeSnow);
 
-  const isOn = safeSnow === 'on';
-  snowToggleButtons.forEach((btn) => {
-    btn.textContent = isOn ? '❄️ Tuyết rơi: Bật' : '❄️ Tuyết rơi: Tắt';
-    btn.setAttribute('aria-pressed', isOn ? 'true' : 'false');
-    btn.classList.toggle('is-off', !isOn);
-  });
+  updateSnowToggleLabels();
 
   if (persist) {
     Storage.save('chung', 'snow', safeSnow);
@@ -570,8 +608,8 @@ window.addEventListener('ontap:cloud-state', (e) => {
 window.addEventListener('ontap:cloud-pulled', (e) => {
   const prefs = e.detail?.prefs || Storage.getPrefs();
   applyTheme(prefs.theme, false);
-  applySnow(prefs.snow, false);
   applyPalette(prefs.palette, false, false);
+  applySnow(prefs.snow, false);
   applyVocabFont(prefs.vocabFont, false);
   updateSidebarCounts();
   navigateTo(currentRoute);
@@ -581,8 +619,8 @@ window.addEventListener('ontap:cloud-pulled', (e) => {
 initUI();
 updateSidebarCounts();
 applyTheme(Storage.load('chung', 'theme', 'light'), false);
-applySnow(Storage.load('chung', 'snow', 'on'), false);
 applyPalette(Storage.load('chung', 'palette', 'rainbow'), false, false);
+applySnow(Storage.load('chung', 'snow', 'on'), false);
 applyVocabFont(Storage.load('chung', 'vocab_font', 'md'), false);
 navigateTo('home');
 renderCloudUI(CloudSync.getState());

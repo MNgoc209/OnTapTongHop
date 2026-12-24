@@ -623,6 +623,10 @@
     transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
 }
 
+.shell-palette-btn.span-2 {
+    grid-column: 1 / -1;
+}
+
 .shell-palette-btn:hover {
     background-color: var(--shell-sidebar-hover);
 }
@@ -654,7 +658,7 @@
     border-color: var(--shell-accent-strong);
 }
 
-/* Nút Bật / Tắt tuyết (chỉ hiện khi đang dùng 2 theme Noel Hồng) */
+/* Nút Bật / Tắt hiệu ứng rơi (tự hiện ở 2 theme Noel Hồng & Hoa Xanh) */
 .shell-snow-btn {
     display: none;
     width: 100%;
@@ -681,7 +685,8 @@
 }
 
 [data-palette="xmas-snow"] .shell-snow-btn,
-[data-palette="xmas-berry"] .shell-snow-btn {
+[data-palette="xmas-berry"] .shell-snow-btn,
+[data-palette="blue-floral"] .shell-snow-btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -830,7 +835,7 @@
     gap: 6px;
 }
 
-/* Nội dung chính nằm TRÊN lớp tuyết (z-index: 5) và DƯỚI topbar (z-index: 50) */
+/* Nội dung chính nằm TRÊN lớp hiệu ứng rơi (z-index: 5) và DƯỚI topbar (z-index: 50) */
 .shell-content {
     position: relative;
     z-index: 10;
@@ -4692,7 +4697,7 @@ select optgroup,
         );
 }
 
-/* 18F. LỚP TUYẾT RƠI (GPU THUẦN, Z-INDEX: 5 NẰM SAU THẺ), ĐỒI TUYẾT, CÂY THÔNG & DÂY TREO TOPBAR */
+/* 18F. LỚP HIỆU ỨNG RƠI DÙNG CHUNG (GPU THUẦN, Z-INDEX: 5 NẰM SAU THẺ), ĐỒI TUYẾT, CÂY THÔNG & DÂY TREO TOPBAR */
 .xmas-snow-layer,
 .xmas-snow-drift,
 .xmas-pink-tree-bg,
@@ -4701,9 +4706,10 @@ select optgroup,
     pointer-events: none;
 }
 
-/* Lớp Tuyết rơi toàn màn hình nằm DƯỚI các thẻ nội dung (z-index: 10), chạy thuần GPU */
+/* Lớp hạt rơi toàn màn hình (Noel Hồng & Hoa Xanh) nằm DƯỚI các thẻ nội dung (z-index: 10), chạy thuần GPU */
 [data-palette="xmas-snow"][data-snow="on"] .xmas-snow-layer,
-[data-palette="xmas-berry"][data-snow="on"] .xmas-snow-layer {
+[data-palette="xmas-berry"][data-snow="on"] .xmas-snow-layer,
+[data-palette="blue-floral"][data-snow="on"] .xmas-snow-layer {
     display: block;
     position: fixed;
     inset: 0;
@@ -5177,11 +5183,433 @@ select optgroup,
     }
 }
 
+/* ==========================================================
+   20. THEME MỚI: 💐 HOA XANH (BLUE FLORAL — BẦU TRỜI MÂY TRẮNG ẢNH 1,
+       KHÔNG CARO, BÓ HOA XANH TRẮNG & CHẾ ĐỘ SÁNG / TỐI)
+   ========================================================== */
+
+/* 20A. 💐 HOA XANH — CHẾ ĐỘ SÁNG */
+[data-palette="blue-floral"] {
+    --shell-font: "Quicksand", system-ui, -apple-system, sans-serif;
+    --shell-bg: #f6fbff;
+    --shell-bg-image:
+        radial-gradient(circle at 18% 10%, rgba(255, 255, 255, 0.86) 0%, transparent 34%),
+        radial-gradient(circle at 84% 14%, rgba(168, 224, 255, 0.45) 0%, transparent 38%),
+        linear-gradient(180deg, #9ad3ff 0%, #c6e8ff 28%, #eaf6ff 54%, #f8fcff 78%, #ffffff 100%);
+    --shell-surface: rgba(255, 255, 255, 0.94);
+    --shell-surface-soft: linear-gradient(
+        135deg,
+        rgba(240, 249, 255, 0.96) 0%,
+        rgba(255, 255, 255, 0.98) 54%,
+        rgba(232, 246, 255, 0.95) 100%
+    );
+    --shell-sidebar-bg: rgba(248, 252, 255, 0.94);
+    --shell-sidebar-hover: #e5f3ff;
+    --shell-sidebar-text: #385a7c;
+    --shell-text: #203a56;
+    --shell-text-muted: #5c7d9e;
+    --shell-border: #cde6fc;
+    --shell-primary: linear-gradient(135deg, #89caff 0%, #b3dfff 52%, #d4eeff 100%);
+    --shell-primary-hover: linear-gradient(135deg, #70bfff 0%, #9cd4ff 52%, #bfe5ff 100%);
+    --shell-primary-text: #193859;
+    --shell-accent-strong: #2f83d6;
+    --shell-reading-color: #418be0;
+    --shell-focus-ring: rgba(114, 192, 255, 0.36);
+
+    --select-arrow-svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none'%3E%3Cpath d='M5.5 7.5L10 12L14.5 7.5' stroke='%232f83d6' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+
+    --scroll-track: rgba(205, 230, 252, 0.48);
+    --scroll-thumb: linear-gradient(180deg, #8ccaff 0%, #b6e0ff 56%, #a8e8e2 100%);
+    --scroll-thumb-hover: linear-gradient(180deg, #6dbaff 0%, #96d1ff 56%, #88ded6 100%);
+    --scroll-thumb-solid: #8fc8fa;
+
+    --detail-extra-bg: #fffbec;
+    --detail-extra-border: #f7e09c;
+    --detail-syn-bg: #edf9f5;
+    --detail-syn-border: #aedfd0;
+    --detail-ant-bg: #eef5ff;
+    --detail-ant-border: #bdd9fc;
+    --detail-note-bg: #edf6ff;
+    --detail-note-border: #b5d8fb;
+    --detail-dist-bg: #f1f0ff;
+    --detail-dist-border: #cdcaff;
+    --detail-gram-bg: #ebf4ff;
+    --detail-gram-border: #b3d4fb;
+    --detail-caution-bg: #fff5ec;
+    --detail-caution-border: #f8cca6;
+    --detail-passage-bg: #ecf9f8;
+    --detail-passage-border: #a5e0dc;
+
+    --link-syn-bg: #dcf4eb;
+    --link-syn-border: #9bd8c4;
+    --link-syn-text: #1c6b54;
+    --link-ant-bg: #e1efff;
+    --link-ant-border: #9ec8fa;
+    --link-ant-text: #1f559c;
+    --link-gram-bg: #dff0ff;
+    --link-gram-border: #98c7fa;
+    --link-gram-text: #1a549e;
+
+    --gm-strong-bg: rgba(137, 202, 255, 0.28);
+    --gm-strong-color: #195394;
+    --gm-code-bg: rgba(47, 131, 214, 0.09);
+    --gm-table-head-bg: rgba(154, 211, 255, 0.26);
+    --gm-table-stripe: rgba(240, 249, 255, 0.62);
+
+    --shell-card-glow:
+        0 6px 20px rgba(124, 188, 245, 0.20),
+        0 0 8px rgba(182, 226, 255, 0.24);
+    --shell-card-glow-hover:
+        0 8px 26px rgba(104, 178, 245, 0.30),
+        0 0 12px rgba(182, 226, 255, 0.32);
+
+    /* Biến màu riêng cho phong cảnh Ảnh 1, viền ren sò & bó hoa xanh trắng */
+    --bf-cloud-main: #ffffff;
+    --bf-cloud-tint: #ebf6ff;
+    --bf-hill-far: #cde8ff;
+    --bf-hill-near: #dff1ff;
+    --bf-pine: #b4dbfb;
+    --bf-lake: #bfe3ff;
+    --bf-lake-glint: #ffffff;
+    --bf-snow-ground: #ffffff;
+
+    --bf-lace-edge: #cde9ff;
+    --bf-lace-dot: #93ccff;
+    --bf-lace-dot-2: #b9f0ea;
+    --bf-paper: #ffffff;
+    --bf-paper-shadow: #e6f2fc;
+    --bf-paper-inner: #cde8ff;
+    --bf-paper-stroke: #8bb8e3;
+    --bf-flower-blue: #9ed2ff;
+    --bf-flower-blue-deep: #74b7f7;
+    --bf-flower-white: #ffffff;
+    --bf-flower-stroke: #79a7d6;
+    --bf-flower-center: #ffe285;
+    --bf-leaf: #8cbcb3;
+    --bf-leaf-dark: #689991;
+    --bf-bow-main: #92d0ff;
+    --bf-bow-highlight: #d9f0ff;
+    --bf-bow-stroke: #63a4de;
+    --bf-berry: #7fa2e8;
+    --bf-orn-line: #a6d4fa;
+}
+
+/* 20B. 💐 HOA XANH — CHẾ ĐỘ TỐI (Đêm Bầu Trời Tuyết Xanh) */
+[data-palette="blue-floral"][data-theme="dark"] {
+    --shell-bg: #0f1a29;
+    --shell-bg-image:
+        radial-gradient(circle at 18% 12%, rgba(145, 208, 255, 0.16) 0%, transparent 40%),
+        radial-gradient(circle at 84% 16%, rgba(182, 226, 255, 0.11) 0%, transparent 42%),
+        linear-gradient(180deg, #162a45 0%, #122136 42%, #0e1827 78%, #0b1320 100%);
+    --shell-surface: rgba(24, 38, 58, 0.94);
+    --shell-surface-soft: linear-gradient(
+        135deg,
+        rgba(30, 49, 74, 0.96) 0%,
+        rgba(25, 41, 63, 0.96) 55%,
+        rgba(29, 47, 72, 0.95) 100%
+    );
+    --shell-sidebar-bg: rgba(17, 28, 44, 0.95);
+    --shell-sidebar-hover: #213652;
+    --shell-sidebar-text: #d6e6f7;
+    --shell-text: #f0f7ff;
+    --shell-text-muted: #9eb9d6;
+    --shell-border: #2c4566;
+    --shell-primary: linear-gradient(135deg, #83c5ff 0%, #aad8ff 52%, #cbe7ff 100%);
+    --shell-primary-hover: linear-gradient(135deg, #98d0ff 0%, #bce1ff 52%, #d8efff 100%);
+    --shell-primary-text: #10243d;
+    --shell-accent-strong: #8ecaff;
+    --shell-reading-color: #9fd3ff;
+    --shell-focus-ring: rgba(142, 202, 255, 0.30);
+
+    --select-arrow-svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none'%3E%3Cpath d='M5.5 7.5L10 12L14.5 7.5' stroke='%238ecaff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+
+    --scroll-track: rgba(44, 69, 102, 0.45);
+    --scroll-thumb: linear-gradient(180deg, rgba(142, 202, 255, 0.68) 0%, rgba(168, 224, 240, 0.62) 100%);
+    --scroll-thumb-hover: linear-gradient(180deg, rgba(142, 202, 255, 0.92) 0%, rgba(168, 224, 240, 0.86) 100%);
+    --scroll-thumb-solid: #6396c4;
+
+    --detail-extra-bg: rgba(255, 224, 140, 0.10);
+    --detail-extra-border: rgba(255, 224, 140, 0.30);
+    --detail-syn-bg: rgba(132, 216, 194, 0.11);
+    --detail-syn-border: rgba(132, 216, 194, 0.32);
+    --detail-ant-bg: rgba(140, 196, 255, 0.12);
+    --detail-ant-border: rgba(140, 196, 255, 0.34);
+    --detail-note-bg: rgba(130, 190, 255, 0.12);
+    --detail-note-border: rgba(154, 208, 255, 0.32);
+    --detail-dist-bg: rgba(176, 178, 255, 0.12);
+    --detail-dist-border: rgba(192, 194, 255, 0.34);
+    --detail-gram-bg: rgba(130, 190, 255, 0.13);
+    --detail-gram-border: rgba(160, 210, 255, 0.36);
+    --detail-caution-bg: rgba(251, 166, 108, 0.12);
+    --detail-caution-border: rgba(251, 186, 136, 0.34);
+    --detail-passage-bg: rgba(110, 220, 210, 0.11);
+    --detail-passage-border: rgba(146, 235, 226, 0.32);
+
+    --link-syn-bg: rgba(132, 216, 194, 0.17);
+    --link-syn-border: rgba(154, 232, 210, 0.38);
+    --link-syn-text: #b0f2df;
+    --link-ant-bg: rgba(140, 196, 255, 0.18);
+    --link-ant-border: rgba(170, 214, 255, 0.40);
+    --link-ant-text: #c4e2ff;
+    --link-gram-bg: rgba(132, 192, 255, 0.18);
+    --link-gram-border: rgba(166, 212, 255, 0.42);
+    --link-gram-text: #c4e2ff;
+
+    --gm-strong-bg: rgba(142, 202, 255, 0.22);
+    --gm-strong-color: #d0ebff;
+    --gm-code-bg: rgba(142, 202, 255, 0.13);
+    --gm-table-head-bg: rgba(142, 202, 255, 0.18);
+    --gm-table-stripe: rgba(255, 255, 255, 0.03);
+
+    --shell-card-glow:
+        0 5px 18px rgba(72, 146, 228, 0.16),
+        0 0 8px rgba(142, 202, 255, 0.10);
+    --shell-card-glow-hover:
+        0 8px 24px rgba(92, 166, 245, 0.24),
+        0 0 12px rgba(164, 216, 255, 0.16);
+
+    --bf-cloud-main: rgba(190, 226, 255, 0.14);
+    --bf-cloud-tint: rgba(150, 204, 255, 0.09);
+    --bf-hill-far: rgba(114, 174, 232, 0.16);
+    --bf-hill-near: rgba(140, 196, 248, 0.12);
+    --bf-pine: rgba(114, 174, 232, 0.22);
+    --bf-lake: rgba(98, 166, 236, 0.20);
+    --bf-lake-glint: rgba(215, 238, 255, 0.55);
+    --bf-snow-ground: rgba(18, 30, 48, 0.55);
+
+    --bf-lace-edge: rgba(142, 202, 255, 0.40);
+    --bf-lace-dot: rgba(158, 214, 255, 0.65);
+    --bf-lace-dot-2: rgba(164, 240, 232, 0.65);
+    --bf-paper: #e6f2ff;
+    --bf-paper-shadow: #bdd8f2;
+    --bf-paper-inner: #8ec1eb;
+    --bf-paper-stroke: #6596c4;
+    --bf-flower-blue: #8cc5fa;
+    --bf-flower-blue-deep: #5ca6eb;
+    --bf-flower-white: #f2f8ff;
+    --bf-flower-stroke: #5c8cc0;
+    --bf-flower-center: #ffe48f;
+    --bf-leaf: #73aba1;
+    --bf-leaf-dark: #4f857c;
+    --bf-bow-main: #72bdfa;
+    --bf-bow-highlight: #c4e6ff;
+    --bf-bow-stroke: #4c8fd1;
+    --bf-berry: #8caef5;
+    --bf-orn-line: rgba(154, 210, 255, 0.5);
+}
+
+/* 20C. BO TRÒN VIÊN THUỐC, SIDEBAR TRONG TRẺO (KHÔNG CARO) & VIỀN REN SÒ */
+[data-palette="blue-floral"] .shell-action-btn {
+    border-color: rgba(142, 202, 255, 0.78);
+    border-radius: 999px;
+    box-shadow: 0 3px 12px var(--shell-focus-ring);
+}
+
+[data-palette="blue-floral"] .shell-secondary-btn,
+[data-palette="blue-floral"] .shell-danger-btn {
+    border-radius: 999px;
+}
+
+[data-palette="blue-floral"] .shell-nav-btn.active,
+[data-palette="blue-floral"] .shell-subnav-btn.active {
+    border-color: transparent;
+    box-shadow: 0 3px 12px var(--shell-focus-ring);
+}
+
+[data-palette="blue-floral"] .shell-sidebar {
+    background-image: linear-gradient(
+        180deg,
+        rgba(168, 222, 255, 0.26) 0%,
+        rgba(232, 246, 255, 0.14) 36%,
+        transparent 72%
+    );
+}
+
+[data-palette="blue-floral"][data-theme="dark"] .shell-sidebar {
+    background-image: linear-gradient(
+        180deg,
+        rgba(116, 186, 255, 0.12) 0%,
+        rgba(116, 186, 255, 0.04) 40%,
+        transparent 75%
+    );
+}
+
+[data-palette="blue-floral"] .shell-card-soft {
+    position: relative;
+    overflow: hidden;
+    padding-top: 28px;
+}
+
+[data-palette="blue-floral"] .shell-card-soft::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 14px;
+    pointer-events: none;
+    background-image:
+        radial-gradient(circle at 10px 0, transparent 6px, var(--bf-lace-edge) 6.5px, var(--bf-lace-edge) 10.5px, transparent 11px),
+        radial-gradient(circle at 10px 8px, var(--bf-lace-dot) 1.7px, transparent 2.1px),
+        radial-gradient(circle at 30px 8px, var(--bf-lace-dot-2) 1.7px, transparent 2.1px);
+    background-size: 20px 14px, 40px 14px, 40px 14px;
+    background-repeat: repeat-x;
+}
+
+/* Bó hoa xanh trắng mini trên thẻ Chào mừng Trang chủ */
+.home-bouquet-wrap {
+    width: 78px;
+    height: 84px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    will-change: transform;
+    animation: homeBouquetFloat 3.8s ease-in-out infinite alternate;
+}
+
+.home-bouquet-wrap svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+}
+
+@keyframes homeBouquetFloat {
+    from {
+        transform: translate3d(0, 0, 0) rotate(-1.5deg);
+    }
+
+    to {
+        transform: translate3d(0, -4px, 0) rotate(1.5deg);
+    }
+}
+
+/* 20D. LỚP PHONG CẢNH ẢNH 1, GỢN TUYẾT ĐÁY, BÓ HOA GÓC PHẢI & DÂY HOA TOPBAR */
+.bf-sky-scene,
+.bf-cloud-bottom,
+.bf-bouquet-corner,
+.bf-topbar-garland {
+    display: none;
+    pointer-events: none;
+}
+
+[data-palette="blue-floral"] .bf-sky-scene {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+    overflow: hidden;
+    transform: translateZ(0);
+}
+
+.bf-sky-scene svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+}
+
+[data-palette="blue-floral"] .bf-cloud-bottom {
+    display: block;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 58px;
+    z-index: 3;
+    background: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.72) 100%);
+}
+
+[data-palette="blue-floral"][data-theme="dark"] .bf-cloud-bottom {
+    background: linear-gradient(180deg, transparent 0%, rgba(142, 202, 255, 0.12) 100%);
+}
+
+[data-palette="blue-floral"] .bf-bouquet-corner {
+    display: block;
+    position: fixed;
+    right: 14px;
+    bottom: 4px;
+    width: 190px;
+    height: 198px;
+    z-index: 4;
+    opacity: 0.68;
+    transform: translateZ(0);
+}
+
+[data-palette="blue-floral"][data-theme="dark"] .bf-bouquet-corner {
+    opacity: 0.38;
+}
+
+.bf-bouquet-corner svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+}
+
+[data-palette="blue-floral"] .bf-topbar-garland {
+    display: block;
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 54px;
+    z-index: 1;
+    overflow: hidden;
+    opacity: 0.92;
+}
+
+.bf-topbar-garland svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+}
+
+.bf-sway {
+    transform-box: fill-box;
+    transform-origin: top center;
+    will-change: transform;
+    animation: bfOrnSway 4.8s ease-in-out infinite alternate;
+}
+
+.bf-sway.d1 {
+    animation-delay: -1.5s;
+}
+
+.bf-sway.d2 {
+    animation-delay: -3.0s;
+}
+
+@keyframes bfOrnSway {
+    from {
+        transform: rotate(-3.2deg);
+    }
+
+    to {
+        transform: rotate(3.2deg);
+    }
+}
+
+@media (max-width: 768px) {
+    [data-palette="blue-floral"] .bf-bouquet-corner {
+        width: 118px;
+        height: 124px;
+        right: 6px;
+        bottom: 2px;
+        opacity: 0.42;
+    }
+
+    .home-bouquet-wrap {
+        width: 60px;
+        height: 66px;
+    }
+}
+
 /* Tôn trọng cài đặt giảm chuyển động của hệ điều hành */
 @media (prefers-reduced-motion: reduce) {
     .xmas-flake,
     .xmas-orn-sway,
     .home-xmas-tree-wrap,
+    .home-bouquet-wrap,
+    .bf-sway,
     .cloud-status-dot {
         animation: none !important;
     }

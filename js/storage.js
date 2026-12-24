@@ -16,6 +16,18 @@ const SYNCABLE_KEYS = new Set([
   'chung:vocab_font'
 ]);
 
+// Danh sách 5 bộ màu hợp lệ của ứng dụng
+const ALLOWED_PALETTES = [
+  'pink',
+  'rainbow',
+  'xmas-snow',
+  'xmas-berry',
+  'blue-floral'
+];
+
+// Danh sách 3 cỡ chữ Từ vựng hợp lệ
+const ALLOWED_FONTS = ['sm', 'md', 'lg'];
+
 /**
  * Tạo khóa lưu trữ chuẩn hóa trong localStorage
  */
@@ -106,19 +118,16 @@ export const Storage = {
    * Đọc nhanh toàn bộ gói cài đặt giao diện hiện tại trên máy
    */
   getPrefs() {
-    const allowedPalettes = ['pink', 'rainbow', 'xmas-snow', 'xmas-berry'];
-    const allowedFonts = ['sm', 'md', 'lg'];
-
     const palette = this.load('chung', 'palette', 'rainbow');
     const theme = this.load('chung', 'theme', 'light');
     const snow = this.load('chung', 'snow', 'on');
     const vocabFont = this.load('chung', 'vocab_font', 'md');
 
     return {
-      palette: allowedPalettes.includes(palette) ? palette : 'rainbow',
+      palette: ALLOWED_PALETTES.includes(palette) ? palette : 'rainbow',
       theme: theme === 'dark' ? 'dark' : 'light',
       snow: snow === 'off' ? 'off' : 'on',
-      vocabFont: allowedFonts.includes(vocabFont) ? vocabFont : 'md'
+      vocabFont: ALLOWED_FONTS.includes(vocabFont) ? vocabFont : 'md'
     };
   },
 
