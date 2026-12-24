@@ -16,6 +16,8 @@ const EMPTY_PLACEHOLDER_RE =
 const COLUMN_ALIASES = {
   kanji: [
     'kanji',
+    'han tu',
+    'hán tự',
     'chu han',
     'chữ hán',
     'tu vung',
@@ -25,19 +27,31 @@ const COLUMN_ALIASES = {
     'word',
     'vocab',
     'vocabulary',
+    'expression',
+    'front',
+    'tieng nhat',
+    'tiếng nhật',
     '漢字',
     '単語',
-    '語彙'
+    '語彙',
+    '日本語'
   ],
   reading: [
     'phien am',
     'phiên âm',
     'cach doc',
     'cách đọc',
+    'am doc',
+    'âm đọc',
+    'doc',
+    'đọc',
     'kana',
     'hiragana',
+    'katakana',
     'furigana',
     'reading',
+    'yomi',
+    'yomikata',
     '読み',
     '読み方',
     'ふりがな'
@@ -56,9 +70,17 @@ const COLUMN_ALIASES = {
     'nghĩa',
     'y nghia',
     'ý nghĩa',
+    'nghia tieng viet',
+    'nghĩa tiếng việt',
+    'tieng viet',
+    'tiếng việt',
     'meaning',
+    'definition',
+    'back',
     'dich nghia',
     'dịch nghĩa',
+    'giai nghia',
+    'giải nghĩa',
     '意味'
   ],
   extra: [
@@ -76,6 +98,10 @@ const COLUMN_ALIASES = {
     'mo rong',
     'mở rộng',
     'extra',
+    'note',
+    'notes',
+    'example',
+    'examples',
     '例文',
     '用例'
   ],
@@ -144,12 +170,23 @@ const EXPORT_COLUMNS = [
 ];
 
 /**
+ * Bỏ dấu tiếng Việt để so khớp tên cột linh hoạt dù có dấu hay không dấu
+ */
+function stripVietnameseTones(str) {
+  return String(str || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D');
+}
+
+/**
  * Chuẩn hóa chuỗi tiêu đề cột để đối chiếu không phân biệt hoa/thường & ký hiệu thừa
  */
 function normalizeHeaderKey(raw) {
   return String(raw || '')
     .replace(/\*\*|__|`/g, '')
-    .replace(/^[#\-•*\s]+/, '')
+    .replace(/^[^\p{L}\p{N}]+/u, '')
     .replace(/[:：]+$/, '')
     .trim()
     .toLowerCase()
@@ -162,42 +199,121 @@ function normalizeHeaderKey(raw) {
 function mapHeaderToField(rawHeader) {
   const norm = normalizeHeaderKey(rawHeader);
   if (!norm) return null;
+  const ascii = stripVietnameseTones(norm);
 
+  // 1. Khớp chính xác theo danh sách bí danh (cả có dấu & không dấu)
   for (const [field, aliases] of Object.entries(COLUMN_ALIASES)) {
-    if (aliases.includes(norm)) return field;
+    if (aliases.includes(norm) || aliases.includes(ascii)) return field;
   }
 
-  // Khớp mở rộng nếu tiêu đề có kèm chú thích trong ngoặc, VD: "Cụm từ hay dùng (Collocation)"
+  // 2. Khớp mở rộng nếu tiêu đề có kèm chú thích trong ngoặc, VD: "Cấp độ (Lv)" / "Cách đọc (Kana)"
   const withoutParen = norm.replace(/\s*[\(（][^\)\）]*[\)）]\s*/g, ' ').trim();
+  const withoutParenAscii = stripVietnameseTones(withoutParen);
   if (withoutParen && withoutParen !== norm) {
     for (const [field, aliases] of Object.entries(COLUMN_ALIASES)) {
-      if (aliases.includes(withoutParen)) return field;
+      if (aliases.includes(withoutParen) || aliases.includes(withoutParenAscii)) {
+        return field;
+      }
     }
   }
 
-  // Khớp theo từ khóa đặc trưng
-  if (norm.includes('ngữ pháp') || norm.includes('ngu phap') || norm.includes('grammar')) {
+  // 3. Khớp theo từ khóa đặc trưng (ưu tiên các cụm cụ thể trước)
+  if (
+    ascii.includes('ngu phap') ||
+    ascii.includes('grammar') ||
+    ascii.includes('cau truc') ||
+    norm.includes('文法')
+  ) {
     return 'relatedGrammar';
   }
-  if (norm.includes('cụm từ') || norm.includes('cum tu') || norm.includes('collocation')) {
-    return 'extra';
-  }
-  if (norm.includes('đồng nghĩa') || norm.includes('dong nghia') || norm.includes('synonym')) {
+  if (
+    ascii.includes('dong nghia') ||
+    ascii.includes('synonym') ||
+    norm.includes('類義語') ||
+    norm.includes('同義語')
+  ) {
     return 'synonyms';
   }
-  if (norm.includes('trái nghĩa') || norm.includes('trai nghia') || norm.includes('antonym')) {
+  if (
+    ascii.includes('trai nghia') ||
+    ascii.includes('antonym') ||
+    norm.includes('対義語') ||
+    norm.includes('反意語')
+  ) {
     return 'antonyms';
   }
-  if (norm.includes('phiên âm') || norm.includes('phien am') || norm.includes('cách đọc') || norm.includes('kana')) {
-    return 'reading';
+  if (
+    ascii.includes('cum tu') ||
+    ascii.includes('collocation') ||
+    ascii.includes('vi du') ||
+    ascii.includes('ghi chu') ||
+    ascii.includes('mo rong') ||
+    ascii.includes('example') ||
+    ascii.includes('note') ||
+    ascii.includes('extra') ||
+    norm.includes('例文') ||
+    norm.includes('用例')
+  ) {
+    return 'extra';
   }
-  if (norm.includes('loại từ') || norm.includes('loai tu') || norm.includes('từ loại')) {
+  if (
+    ascii.includes('loai tu') ||
+    ascii.includes('tu loai') ||
+    ascii.includes('part of speech') ||
+    ascii === 'pos' ||
+    norm.includes('品詞')
+  ) {
     return 'pos';
   }
-  if (norm.includes('nghĩa') || norm.includes('nghia') || norm.includes('meaning')) {
+  if (
+    ascii.includes('phien am') ||
+    ascii.includes('cach doc') ||
+    ascii.includes('am doc') ||
+    ascii.includes('kana') ||
+    ascii.includes('hiragana') ||
+    ascii.includes('katakana') ||
+    ascii.includes('furigana') ||
+    ascii.includes('reading') ||
+    norm.includes('読み') ||
+    norm.includes('ふりがな')
+  ) {
+    return 'reading';
+  }
+  if (
+    ascii.includes('nghia') ||
+    ascii.includes('meaning') ||
+    ascii.includes('tieng viet') ||
+    ascii.includes('definition') ||
+    norm.includes('意味')
+  ) {
     return 'meaning';
   }
-  if (norm.includes('kanji') || norm.includes('chữ hán') || norm.includes('từ vựng')) {
+  if (ascii.includes('so lan dung') || ascii.includes('correct')) {
+    return 'correctCount';
+  }
+  if (ascii.includes('so lan sai') || ascii.includes('wrong')) {
+    return 'wrongCount';
+  }
+  if (
+    ascii.includes('cap do') ||
+    ascii.includes('level') ||
+    /^lv\b/.test(ascii) ||
+    norm.includes('レベル')
+  ) {
+    return 'level';
+  }
+  if (
+    ascii.includes('kanji') ||
+    ascii.includes('han tu') ||
+    ascii.includes('chu han') ||
+    ascii.includes('tu vung') ||
+    ascii.includes('tieng nhat') ||
+    ascii.includes('vocab') ||
+    ascii.includes('word') ||
+    norm.includes('漢字') ||
+    norm.includes('単語') ||
+    norm.includes('語彙')
+  ) {
     return 'kanji';
   }
 
@@ -212,7 +328,7 @@ function mapHeaderToField(rawHeader) {
  * - Đưa các giá trị trống giả (-, —, Không có...) về chuỗi rỗng ""
  */
 function cleanCellText(raw, { singleLine = false } = {}) {
-  let text = String(raw ?? '')
+  const text = String(raw ?? '')
     .replace(/\r\n?/g, '\n')
     .replace(/<br\s*\/?>/gi, '\n')
     .replace(/\\\|/g, '|')
@@ -223,14 +339,15 @@ function cleanCellText(raw, { singleLine = false } = {}) {
     .split('\n')
     .map((line) => line.trim())
     .filter((line, idx, arr) => {
-      // Bỏ các dòng rỗng thừa ở đầu và cuối ô
       if (line !== '') return true;
       const hasBefore = arr.slice(0, idx).some((x) => x !== '');
       const hasAfter = arr.slice(idx + 1).some((x) => x !== '');
       return hasBefore && hasAfter;
     });
 
-  let joined = singleLine ? lines.join(' ').replace(/\s+/g, ' ').trim() : lines.join('\n').trim();
+  const joined = singleLine
+    ? lines.join(' ').replace(/\s+/g, ' ').trim()
+    : lines.join('\n').trim();
   if (!joined || EMPTY_PLACEHOLDER_RE.test(joined)) {
     return '';
   }
@@ -322,9 +439,13 @@ function rowCellsToVocabDraft(cells, fieldByCol, sourceIndex) {
       const parsed = parseInt(cleanCellText(rawVal, { singleLine: true }), 10);
       if (!Number.isNaN(parsed) && parsed >= 0) draft[field] = parsed;
     } else if (field === 'kanji' || field === 'reading' || field === 'pos') {
-      draft[field] = cleanCellText(rawVal, { singleLine: true });
+      const val = cleanCellText(rawVal, { singleLine: true });
+      if (val && !draft[field]) draft[field] = val;
     } else {
-      draft[field] = cleanCellText(rawVal, { singleLine: false });
+      const val = cleanCellText(rawVal, { singleLine: false });
+      if (val) {
+        draft[field] = draft[field] ? `${draft[field]}\n${val}` : val;
+      }
     }
   });
 
@@ -333,8 +454,6 @@ function rowCellsToVocabDraft(cells, fieldByCol, sourceIndex) {
 
 /**
  * 1. BỘ ĐỌC BẢNG MARKDOWN (Hỗ trợ ĐỒNG THỜI cả xuống dòng thật `\n` trong ô lẫn `<br>`)
- * - Tự bỏ qua toàn bộ chữ thừa ngoài bảng (Phần 1, Phần 2, giải thích, bài tập...)
- * - Tự đếm đủ số cột của bảng để gom các dòng con vào đúng ô trước khi chốt hàng
  */
 function parseMarkdownVocabTables(rawText) {
   const lines = String(rawText || '').replace(/\r\n?/g, '\n').split('\n');
@@ -342,7 +461,6 @@ function parseMarkdownVocabTables(rawText) {
   let i = 0;
 
   while (i < lines.length - 1) {
-    // Tìm cặp: dòng tiêu đề có `|` + ngay dưới là dòng phân cách |---|---|
     if (!lines[i].includes('|') || !isMarkdownSeparatorLine(lines[i + 1])) {
       i++;
       continue;
@@ -353,7 +471,6 @@ function parseMarkdownVocabTables(rawText) {
     let fieldByCol = headerCells.map((h) => mapHeaderToField(h));
     const matchedCount = fieldByCol.filter(Boolean).length;
 
-    // Phải khớp ít nhất 2 cột từ vựng (hoặc đủ 8 cột chuẩn) để tránh đọc nhầm bảng ngữ pháp/bảng lạ
     if (matchedCount < 2) {
       if (numCols === 8) {
         fieldByCol = [...DEFAULT_8_FIELDS];
@@ -364,14 +481,13 @@ function parseMarkdownVocabTables(rawText) {
     }
 
     const hasOuterPipes = lines[i].trim().startsWith('|');
-    i += 2; // Bắt đầu đọc các dòng dữ liệu bên dưới dòng phân cách
+    i += 2;
 
     let currentCells = null;
     let rowCounter = 0;
 
     const flushCurrentRow = () => {
       if (!currentCells) return;
-      // Chỉ chốt nếu hàng có ít nhất 1 ô không rỗng
       if (currentCells.some((c) => String(c || '').trim() !== '')) {
         rowCounter++;
         drafts.push(rowCellsToVocabDraft(currentCells, fieldByCol, rowCounter));
@@ -383,25 +499,22 @@ function parseMarkdownVocabTables(rawText) {
       const rawLine = lines[i];
       const trimmed = rawLine.trim();
 
-      // Nếu đang ở trạng thái chờ hàng mới
       if (!currentCells) {
         if (!trimmed) {
           i++;
-          // Dừng bảng nếu sau dòng trống không còn bắt đầu bằng bảng mới cùng khung
           break;
         }
-
-        // Bỏ qua nếu gặp 1 dòng phân cách lặp hoặc tiêu đề bảng mới
         if (isMarkdownSeparatorLine(trimmed)) {
           i++;
           continue;
         }
-        if (i + 1 < lines.length && trimmed.includes('|') && isMarkdownSeparatorLine(lines[i + 1])) {
-          // Chạm sang bảng Markdown khác -> nhường cho vòng while ngoài xử lý
+        if (
+          i + 1 < lines.length &&
+          trimmed.includes('|') &&
+          isMarkdownSeparatorLine(lines[i + 1])
+        ) {
           break;
         }
-
-        // Nếu bảng có dấu `|` đầu dòng nhưng dòng này không bắt đầu bằng `|` -> hết bảng
         if (hasOuterPipes && !trimmed.startsWith('|')) {
           break;
         }
@@ -409,12 +522,10 @@ function parseMarkdownVocabTables(rawText) {
           break;
         }
 
-        // Khởi tạo hàng mới
         let content = trimmed;
         if (content.startsWith('|')) content = content.slice(1);
         const parts = splitUnescapedPipes(content);
 
-        // Kiểm tra đóng hàng ngay trên 1 dòng (trường hợp dùng <br> hoặc không xuống dòng trong ô)
         if (parts.length > numCols && parts[numCols].trim() === '') {
           currentCells = parts.slice(0, numCols);
           flushCurrentRow();
@@ -422,7 +533,6 @@ function parseMarkdownVocabTables(rawText) {
           continue;
         }
 
-        // Trường hợp không có pipe đóng cuối nhưng đủ số cột trên 1 dòng
         if (!hasOuterPipes && parts.length === numCols) {
           currentCells = parts.slice(0, numCols);
           flushCurrentRow();
@@ -430,32 +540,28 @@ function parseMarkdownVocabTables(rawText) {
           continue;
         }
 
-        // Hàng đang mở dở (có xuống dòng thật bên trong ô)
         currentCells = parts.slice(0, numCols);
         i++;
         continue;
       }
 
-      // ĐANG Ở GIỮA 1 HÀNG DỞ DANG (gặp các dòng con bên trong ô)
-      // Nếu đột ngột gặp heading lớn hoặc 1 bảng mới thì chốt hàng cũ để tránh nuốt nhầm
       if (
         /^#{1,6}\s+/.test(trimmed) ||
         /^phần\s+\d+\s*[:：]/i.test(trimmed) ||
-        (i + 1 < lines.length && trimmed.includes('|') && isMarkdownSeparatorLine(lines[i + 1]))
+        (i + 1 < lines.length &&
+          trimmed.includes('|') &&
+          isMarkdownSeparatorLine(lines[i + 1]))
       ) {
         flushCurrentRow();
         break;
       }
 
-      // Nếu đã đủ số cột và dòng mới bắt đầu bằng `|` -> dòng trước bị thiếu pipe đóng cuối
       if (currentCells.length >= numCols && hasOuterPipes && trimmed.startsWith('|')) {
         flushCurrentRow();
-        continue; // Không tăng i để vòng lặp xử lý dòng này như hàng mới
+        continue;
       }
 
       const parts = splitUnescapedPipes(rawLine);
-
-      // Phần đầu trước dấu `|` đầu tiên luôn nối tiếp vào ô đang mở hiện tại
       const lastIdx = currentCells.length - 1;
       if (parts[0] !== '' || parts.length === 1) {
         currentCells[lastIdx] = currentCells[lastIdx]
@@ -463,16 +569,13 @@ function parseMarkdownVocabTables(rawText) {
           : parts[0];
       }
 
-      // Các phần sau dấu `|` mở sang các ô tiếp theo
       let closedByTrailingPipe = false;
       for (let p = 1; p < parts.length; p++) {
         if (currentCells.length < numCols) {
           currentCells.push(parts[p]);
         } else if (parts[p].trim() === '') {
-          // Gặp dấu `|` đóng cuối hàng!
           closedByTrailingPipe = true;
         } else {
-          // Phòng trường hợp thừa `|` trong ô cuối: nối lại nguyên văn vào ô cuối
           currentCells[numCols - 1] += ` | ${parts[p]}`;
         }
       }
@@ -491,10 +594,9 @@ function parseMarkdownVocabTables(rawText) {
 
 /**
  * 2. BỘ ĐỌC BẢNG TAB (TSV) — Khi copy bảng từ Laptop / Excel / Google Sheets
- * Hỗ trợ chuẩn cả ô bọc ngoặc kép `"..."` có xuống dòng bên trong lẫn TSV không ngoặc kép
  */
-function parseTSVRows(rawText) {
-  const text = String(rawText || '').replace(/\r\n?/g, '\n');
+function parseDelimitedText(rawText, delimiter) {
+  const text = String(rawText || '').replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
   const rows = [];
   let row = [];
   let cell = '';
@@ -513,9 +615,10 @@ function parseTSVRows(rawText) {
       } else {
         cell += ch;
       }
-    } else if (ch === '"' && cell === '') {
+    } else if (ch === '"' && cell.trim() === '') {
+      cell = '';
       inQuotes = true;
-    } else if (ch === '\t') {
+    } else if (ch === delimiter) {
       row.push(cell);
       cell = '';
     } else if (ch === '\n') {
@@ -531,15 +634,86 @@ function parseTSVRows(rawText) {
     row.push(cell);
     rows.push(row);
   }
-  return rows.filter((r) => r.some((c) => String(c || '').trim() !== ''));
+  return rows;
+}
+
+/**
+ * Tự nhận diện dấu phân cách CSV (`,` phẩy, `;` chấm phẩy từ Excel tiếng Việt, hoặc `\t` Tab)
+ */
+function detectCSVDelimiter(rawText) {
+  const text = String(rawText || '').replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
+  const candidates = [',', ';', '\t'];
+  const lineCounts = [];
+  let cur = { ',': 0, ';': 0, '\t': 0 };
+  let inQuotes = false;
+
+  for (let i = 0; i < text.length && lineCounts.length < 6; i++) {
+    const ch = text[i];
+    if (ch === '"') {
+      if (inQuotes && text[i + 1] === '"') {
+        i++;
+      } else {
+        inQuotes = !inQuotes;
+      }
+    } else if (!inQuotes) {
+      if (ch === '\n') {
+        if (cur[','] || cur[';'] || cur['\t']) {
+          lineCounts.push(cur);
+        }
+        cur = { ',': 0, ';': 0, '\t': 0 };
+      } else if (ch === ',' || ch === ';' || ch === '\t') {
+        cur[ch]++;
+      }
+    }
+  }
+  if (cur[','] || cur[';'] || cur['\t']) {
+    lineCounts.push(cur);
+  }
+
+  const scores = { ',': 0, ';': 0, '\t': 0 };
+  candidates.forEach((sep) => {
+    const valid = lineCounts.filter((c) => c[sep] > 0);
+    if (valid.length === 0) return;
+    const total = valid.reduce((sum, c) => sum + c[sep], 0);
+    scores[sep] = total + valid.length * 2;
+  });
+
+  if (scores['\t'] > scores[','] && scores['\t'] >= scores[';']) return '\t';
+  if (scores[';'] > scores[',']) return ';';
+  return ',';
+}
+
+/**
+ * Bộ đọc CSV thông minh (tự nhận diện `,` / `;` / `\t` & hỗ trợ ô nhiều dòng trong ngoặc kép)
+ */
+function parseCSVText(rawText) {
+  const delimiter = detectCSVDelimiter(rawText);
+  const rows = parseDelimitedText(rawText, delimiter);
+  return { rows, delimiter };
+}
+
+/**
+ * Đọc tệp văn bản thông minh (tự nhận diện BOM UTF-16LE / UTF-16BE / UTF-8)
+ */
+async function readFileAsTextSmart(file) {
+  const buf = await file.arrayBuffer();
+  const bytes = new Uint8Array(buf);
+  if (bytes.length >= 2 && bytes[0] === 0xff && bytes[1] === 0xfe) {
+    return new TextDecoder('utf-16le').decode(bytes);
+  }
+  if (bytes.length >= 2 && bytes[0] === 0xfe && bytes[1] === 0xff) {
+    return new TextDecoder('utf-16be').decode(bytes);
+  }
+  return new TextDecoder('utf-8').decode(bytes);
 }
 
 function parseTSVVocab(rawText) {
   if (!String(rawText || '').includes('\t')) return [];
-  const rawRows = parseTSVRows(rawText);
+  const rawRows = parseDelimitedText(rawText, '\t').filter((r) =>
+    r.some((c) => String(c || '').trim() !== '')
+  );
   if (rawRows.length === 0) return [];
 
-  // Tìm dòng tiêu đề đầu tiên chứa ít nhất 2 cột khớp
   let headerIdx = -1;
   let fieldByCol = null;
   for (let r = 0; r < Math.min(rawRows.length, 6); r++) {
@@ -556,23 +730,30 @@ function parseTSVVocab(rawText) {
   if (headerIdx !== -1) {
     dataRows = rawRows.slice(headerIdx + 1);
   } else {
-    // Không có dòng tiêu đề: mặc định dùng 8 cột chuẩn nếu có >= 3 cột
     const maxCols = Math.max(...rawRows.map((r) => r.length));
-    if (maxCols < 3) return [];
-    fieldByCol = DEFAULT_8_FIELDS.slice(0, maxCols);
+    if (maxCols < 2) return [];
+    if (maxCols === 2) fieldByCol = ['kanji', 'meaning'];
+    else if (maxCols === 3) fieldByCol = ['kanji', 'reading', 'meaning'];
+    else fieldByCol = DEFAULT_8_FIELDS.slice(0, maxCols);
     dataRows = rawRows;
   }
 
   const numCols = fieldByCol.length;
-  // Gom lại các dòng bị tách lẻ (khi copy từ web không có ngoặc kép bọc ô nhiều dòng)
   const mergedRows = [];
   for (const r of dataRows) {
     if (r.length >= numCols) {
       mergedRows.push(r.slice(0, numCols));
-    } else if (mergedRows.length > 0 && r.length === 1 && mergedRows[mergedRows.length - 1].length > 0) {
+    } else if (
+      mergedRows.length > 0 &&
+      r.length === 1 &&
+      mergedRows[mergedRows.length - 1].length > 0
+    ) {
       const prev = mergedRows[mergedRows.length - 1];
       prev[prev.length - 1] = `${prev[prev.length - 1]}\n${r[0]}`;
-    } else if (mergedRows.length > 0 && mergedRows[mergedRows.length - 1].length < numCols) {
+    } else if (
+      mergedRows.length > 0 &&
+      mergedRows[mergedRows.length - 1].length < numCols
+    ) {
       const prev = mergedRows[mergedRows.length - 1];
       prev[prev.length - 1] = `${prev[prev.length - 1]}\n${r[0]}`;
       for (let k = 1; k < r.length; k++) {
@@ -589,7 +770,6 @@ function parseTSVVocab(rawText) {
 
 /**
  * 3. BỘ ĐỌC DẠNG KHỐI (`### Kanji` + `- **Phiên âm:** ...`)
- * Hữu ích khi người dùng muốn kéo tay bôi đen lẻ từng từ trên điện thoại
  */
 function parseBlockVocab(rawText) {
   const lines = String(rawText || '').replace(/\r\n?/g, '\n').split('\n');
@@ -609,19 +789,19 @@ function parseBlockVocab(rawText) {
   for (const rawLine of lines) {
     const trimmed = rawLine.trim();
 
-    // Nhận diện đầu mục từ mới: `### 再放送` hoặc `## 1. 再放送 (さいほうそう)`
     const headingMatch = trimmed.match(/^#{2,4}\s+(.+)$/);
     if (headingMatch) {
       pushCurrent();
-      let title = headingMatch[1]
+      const title = headingMatch[1]
         .replace(/\*\*|__|`/g, '')
         .replace(/^(?:từ\s*)?\d+\s*[.):\-]\s*/i, '')
         .trim();
 
       let kanji = title;
       let reading = '';
-      // Nếu tiêu đề có dạng `再放送（さいほうそう）` hoặc `再放送 (さいほうそう)`
-      const krMatch = title.match(/^(.+?)\s*[\(（]([\u3040-\u309f\u30a0-\u30ffー・\s]+)[\)）]\s*$/);
+      const krMatch = title.match(
+        /^(.+?)\s*[\(（]([\u3040-\u309f\u30a0-\u30ffー・\s]+)[\)）]\s*$/
+      );
       if (krMatch) {
         kanji = krMatch[1].trim();
         reading = krMatch[2].trim();
@@ -649,8 +829,9 @@ function parseBlockVocab(rawText) {
     if (!current) continue;
     if (!trimmed || /^---+$/.test(trimmed)) continue;
 
-    // Nhận diện dòng nhãn trường: `- **Phiên âm:** さいほうそう` hoặc `Nghĩa: ...`
-    const labelMatch = trimmed.match(/^(?:[-•*]\s+)?(?:\*\*)?([^:\n：]{1,40}?)(?:\*\*)?\s*[:：]\s*(.*)$/);
+    const labelMatch = trimmed.match(
+      /^(?:[-•*]\s+)?(?:\*\*)?([^:\n：]{1,40}?)(?:\*\*)?\s*[:：]\s*(.*)$/
+    );
     if (labelMatch) {
       const mapped = mapHeaderToField(labelMatch[1]);
       if (mapped) {
@@ -669,7 +850,6 @@ function parseBlockVocab(rawText) {
       }
     }
 
-    // Dòng con nối tiếp vào trường đang mở (VD: danh sách gạch đầu dòng dưới `Cụm từ hay dùng:`)
     if (activeField && activeField !== 'level') {
       const subText = cleanCellText(trimmed.replace(/^[-•*]\s+/, ''), { singleLine: true });
       if (subText) {
@@ -697,7 +877,6 @@ export function parseAIVocabText(rawText) {
   let format = null;
   let formatLabel = '';
 
-  // Ưu tiên 1: Bảng Markdown (dạng chuẩn nhất khi bấm nút Copy của AI trên cả Laptop & Điện thoại)
   const mdDrafts = parseMarkdownVocabTables(text);
   if (mdDrafts.length > 0) {
     rawDrafts = mdDrafts;
@@ -705,7 +884,6 @@ export function parseAIVocabText(rawText) {
     formatLabel = '📑 Bảng Markdown';
   }
 
-  // Ưu tiên 2: Dạng khối `### Từ vựng`
   if (rawDrafts.length === 0) {
     const blockDrafts = parseBlockVocab(text);
     if (blockDrafts.length > 0) {
@@ -715,7 +893,6 @@ export function parseAIVocabText(rawText) {
     }
   }
 
-  // Ưu tiên 3: Bảng Tab (TSV — copy trực tiếp từ Laptop / Excel / Google Sheets)
   if (rawDrafts.length === 0) {
     const tsvDrafts = parseTSVVocab(text);
     if (tsvDrafts.length > 0) {
@@ -749,84 +926,67 @@ export function parseAIVocabText(rawText) {
  */
 function parseMatrixRows(matrix) {
   if (!Array.isArray(matrix) || matrix.length === 0) {
-    return { items: [], errors: ['Tệp không có dữ liệu.'] };
+    return { items: [], errors: ['Tệp không có dữ liệu.'], detectedHeaders: [] };
   }
 
   const nonEmpty = matrix.filter(
     (row) => Array.isArray(row) && row.some((cell) => String(cell ?? '').trim() !== '')
   );
   if (nonEmpty.length === 0) {
-    return { items: [], errors: ['Tệp không có dòng dữ liệu nào.'] };
+    return { items: [], errors: ['Tệp không có dòng dữ liệu nào.'], detectedHeaders: [] };
   }
 
-  const firstRowMapped = nonEmpty[0].map((h) => mapHeaderToField(h));
-  const hasHeader = firstRowMapped.filter(Boolean).length >= 2;
-  const fieldByCol = hasHeader
-    ? firstRowMapped
-    : EXPORT_COLUMNS.map((c) => c.key).slice(0, nonEmpty[0].length);
-  const bodyRows = hasHeader ? nonEmpty.slice(1) : nonEmpty;
+  // Quét tối đa 5 dòng đầu để tìm đúng dòng tiêu đề (tránh hỏng khi dòng 1 là tiêu đề phụ)
+  let headerIdx = -1;
+  let fieldByCol = null;
+  for (let r = 0; r < Math.min(nonEmpty.length, 5); r++) {
+    const mapped = nonEmpty[r].map((h) => mapHeaderToField(h));
+    if (mapped.filter(Boolean).length >= 2) {
+      headerIdx = r;
+      fieldByCol = mapped;
+      break;
+    }
+  }
+
+  let bodyRows;
+  let detectedHeaders = [];
+  if (headerIdx !== -1) {
+    bodyRows = nonEmpty.slice(headerIdx + 1);
+    detectedHeaders = nonEmpty[headerIdx].map((h, i) => ({
+      raw: String(h ?? '').trim(),
+      field: fieldByCol[i]
+    }));
+  } else {
+    // Không có dòng tiêu đề: suy luận thứ tự cột thông minh theo số cột thực tế
+    const colCount = Math.max(...nonEmpty.slice(0, 10).map((r) => r.length));
+    if (colCount === 2) {
+      fieldByCol = ['kanji', 'meaning'];
+    } else if (colCount === 3) {
+      fieldByCol = ['kanji', 'reading', 'meaning'];
+    } else {
+      fieldByCol = EXPORT_COLUMNS.map((c) => c.key).slice(0, colCount);
+    }
+    bodyRows = nonEmpty;
+  }
 
   const items = [];
   const errors = [];
 
   bodyRows.forEach((row, idx) => {
-    const draft = rowCellsToVocabDraft(row, fieldByCol, idx + (hasHeader ? 2 : 1));
+    const rowNum = idx + (headerIdx !== -1 ? headerIdx + 2 : 1);
+    const draft = rowCellsToVocabDraft(row, fieldByCol, rowNum);
     if (!draft.kanji && !draft.reading) {
-      errors.push(`Dòng ${draft._rowNum}: Thiếu cả Kanji lẫn Phiên âm.`);
+      errors.push(`Dòng ${rowNum}: Thiếu cả Kanji lẫn Phiên âm.`);
       return;
     }
     if (!draft.meaning) {
-      errors.push(`Dòng ${draft._rowNum} (${draft.kanji || draft.reading}): Thiếu cột Nghĩa.`);
+      errors.push(`Dòng ${rowNum} (${draft.kanji || draft.reading}): Thiếu cột Nghĩa.`);
       return;
     }
     items.push(draft);
   });
 
-  return { items, errors };
-}
-
-/**
- * Bộ đọc CSV chuẩn RFC 4180 (hỗ trợ ô có dấu phẩy và xuống dòng trong ngoặc kép)
- */
-function parseCSVText(rawText) {
-  const text = String(rawText || '').replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
-  const rows = [];
-  let row = [];
-  let cell = '';
-  let inQuotes = false;
-
-  for (let i = 0; i < text.length; i++) {
-    const ch = text[i];
-    if (inQuotes) {
-      if (ch === '"') {
-        if (text[i + 1] === '"') {
-          cell += '"';
-          i++;
-        } else {
-          inQuotes = false;
-        }
-      } else {
-        cell += ch;
-      }
-    } else if (ch === '"' && cell === '') {
-      inQuotes = true;
-    } else if (ch === ',') {
-      row.push(cell);
-      cell = '';
-    } else if (ch === '\n') {
-      row.push(cell);
-      rows.push(row);
-      row = [];
-      cell = '';
-    } else {
-      cell += ch;
-    }
-  }
-  if (cell !== '' || row.length > 0) {
-    row.push(cell);
-    rows.push(row);
-  }
-  return rows;
+  return { items, errors, detectedHeaders };
 }
 
 /**
@@ -835,7 +995,10 @@ function parseCSVText(rawText) {
  * - 'update': Cập nhật 8 cột nội dung cho từ trùng, GIỮ NGUYÊN Lv, lịch SRS, thống kê & chip liên kết thủ công
  * - 'keep': Vẫn thêm mới dù trùng
  */
-function commitVocabDrafts(drafts, { duplicateMode = 'skip', defaultLevel = 0, preserveBackupMeta = false } = {}) {
+function commitVocabDrafts(
+  drafts,
+  { duplicateMode = 'skip', defaultLevel = 0, preserveBackupMeta = false } = {}
+) {
   const existingList = getVocabList();
   const keyToIndex = new Map();
 
@@ -873,16 +1036,20 @@ function commitVocabDrafts(drafts, { duplicateMode = 'skip', defaultLevel = 0, p
         synonyms: d.synonyms || prev.synonyms,
         antonyms: d.antonyms || prev.antonyms,
         relatedGrammar: d.relatedGrammar || prev.relatedGrammar
-        // Giữ nguyên prev.level, prev.nextReviewAt, prev.correctCount, prev.wrongCount
-        // và giữ nguyên toàn bộ chip liên kết thủ công (synonymIds, antonymIds, relatedGrammarIds)
       };
       updated++;
       return;
     }
 
-    const lv = d.level !== null && d.level !== undefined ? clampLevel(d.level) : clampLevel(defaultLevel);
+    const lv =
+      d.level !== null && d.level !== undefined
+        ? clampLevel(d.level)
+        : clampLevel(defaultLevel);
     const newItem = {
-      id: preserveBackupMeta && d.id && !nextList.some((x) => x.id === d.id) ? d.id : createId('tv'),
+      id:
+        preserveBackupMeta && d.id && !nextList.some((x) => x.id === d.id)
+          ? d.id
+          : createId('tv'),
       kanji: d.kanji || '',
       reading: d.reading || '',
       pos: d.pos || '',
@@ -893,7 +1060,10 @@ function commitVocabDrafts(drafts, { duplicateMode = 'skip', defaultLevel = 0, p
       antonyms: d.antonyms || '',
       antonymIds: preserveBackupMeta && Array.isArray(d.antonymIds) ? d.antonymIds : [],
       relatedGrammar: d.relatedGrammar || '',
-      relatedGrammarIds: preserveBackupMeta && Array.isArray(d.relatedGrammarIds) ? d.relatedGrammarIds : [],
+      relatedGrammarIds:
+        preserveBackupMeta && Array.isArray(d.relatedGrammarIds)
+          ? d.relatedGrammarIds
+          : [],
       level: lv,
       nextReviewAt:
         preserveBackupMeta && Number.isFinite(d.nextReviewAt)
@@ -914,9 +1084,6 @@ function commitVocabDrafts(drafts, { duplicateMode = 'skip', defaultLevel = 0, p
   return { added, updated, skipped, total: nextList.length };
 }
 
-/**
- * Tạo chuỗi ngày gọn cho tên file xuất (YYYYMMDD)
- */
 function getDateStamp() {
   const d = new Date();
   const y = d.getFullYear();
@@ -925,9 +1092,6 @@ function getDateStamp() {
   return `${y}${m}${day}`;
 }
 
-/**
- * Tải xuống tệp từ Blob trong trình duyệt
- */
 function triggerDownload(blob, filename) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -941,9 +1105,6 @@ function triggerDownload(blob, filename) {
   }, 150);
 }
 
-/**
- * Chuyển 1 ô sang định dạng CSV an toàn
- */
 function escapeCSVCell(val) {
   const str = String(val ?? '');
   if (/[",\r\n]/.test(str)) {
@@ -952,9 +1113,6 @@ function escapeCSVCell(val) {
   return str;
 }
 
-/**
- * Xuất danh sách từ vựng sang file CSV (UTF-8 BOM để mở Excel không lỗi tiếng Việt/Nhật)
- */
 function downloadVocabCSV(items, filename) {
   const headerLine = EXPORT_COLUMNS.map((c) => escapeCSVCell(c.header)).join(',');
   const dataLines = items.map((item) =>
@@ -964,12 +1122,11 @@ function downloadVocabCSV(items, filename) {
   triggerDownload(new Blob([csvContent], { type: 'text/csv;charset=utf-8;' }), filename);
 }
 
-/**
- * Xuất danh sách từ vựng sang file Excel (.xlsx) bằng thư viện SheetJS
- */
 function downloadVocabExcel(items, filename) {
   if (!window.XLSX) {
-    showToast('⚠️ Chưa tải được thư viện Excel (có thể đang offline). Hãy dùng xuất CSV hoặc JSON nhé!');
+    showToast(
+      '⚠️ Chưa tải được thư viện Excel (có thể đang offline). Hãy dùng xuất CSV hoặc JSON nhé!'
+    );
     return false;
   }
   const rows = items.map((item) => {
@@ -982,17 +1139,17 @@ function downloadVocabExcel(items, filename) {
 
   const ws = window.XLSX.utils.json_to_sheet(rows);
   ws['!cols'] = [
-    { wch: 14 }, // Kanji
-    { wch: 16 }, // Phiên âm
-    { wch: 24 }, // Loại từ
-    { wch: 36 }, // Nghĩa
-    { wch: 40 }, // Cụm từ
-    { wch: 34 }, // Đồng nghĩa
-    { wch: 30 }, // Trái nghĩa
-    { wch: 36 }, // Ngữ pháp liên quan
-    { wch: 6 },  // Lv
-    { wch: 11 }, // Đúng
-    { wch: 11 }  // Sai
+    { wch: 14 },
+    { wch: 16 },
+    { wch: 24 },
+    { wch: 36 },
+    { wch: 40 },
+    { wch: 34 },
+    { wch: 30 },
+    { wch: 36 },
+    { wch: 6 },
+    { wch: 11 },
+    { wch: 11 }
   ];
 
   const wb = window.XLSX.utils.book_new();
@@ -1001,9 +1158,6 @@ function downloadVocabExcel(items, filename) {
   return true;
 }
 
-/**
- * Tải file mẫu (.xlsx hoặc .csv) có sẵn 1 từ ví dụ
- */
 function downloadTemplate(ext) {
   const sample = [
     {
@@ -1116,8 +1270,7 @@ export const VocabIO = {
           });
 
           const newCount = annotated.length - dupCount;
-          const actionableCount =
-            dupMode === 'skip' ? newCount : annotated.length;
+          const actionableCount = dupMode === 'skip' ? newCount : annotated.length;
 
           if (annotated.length === 0) {
             previewArea.innerHTML = `
@@ -1127,7 +1280,10 @@ export const VocabIO = {
               <div style="font-size: 0.82rem; color: var(--shell-text-muted); line-height: 1.5;">
                 ${
                   parsedState.errors.length > 0
-                    ? parsedState.errors.slice(0, 4).map((e) => `<div>• ${escapeHTML(e)}</div>`).join('')
+                    ? parsedState.errors
+                        .slice(0, 4)
+                        .map((e) => `<div>• ${escapeHTML(e)}</div>`)
+                        .join('')
                     : 'Hãy đảm bảo bạn bấm nút <strong>Copy</strong> của AI (giữ nguyên dấu <code>|</code> phân cột) hoặc dán theo dạng khối <code>### Từ vựng</code>.'
                 }
               </div>
@@ -1145,7 +1301,9 @@ export const VocabIO = {
               if (item.extra) tags.push(`💡 Cụm từ (${item.extra.split('\n').length} dòng)`);
               if (item.synonyms) tags.push(`≈ Đồng nghĩa (${item.synonyms.split('\n').length} dòng)`);
               if (item.antonyms) tags.push(`⇄ Trái nghĩa (${item.antonyms.split('\n').length} dòng)`);
-              if (item.relatedGrammar) tags.push(`📘 Ngữ pháp (${item.relatedGrammar.split('\n').length} dòng)`);
+              if (item.relatedGrammar) {
+                tags.push(`📘 Ngữ pháp (${item.relatedGrammar.split('\n').length} dòng)`);
+              }
 
               const shortMeaning =
                 item.meaning.length > 120
@@ -1208,7 +1366,7 @@ export const VocabIO = {
 
           confirmBtn.disabled = actionableCount === 0;
           if (actionableCount === 0) {
-            confirmBtn.textContent = 'Không có từ mới để nhập';
+            confirmBtn.textContent = 'Tất cả đều trùng (đổi chế độ trùng ở trên)';
           } else if (dupMode === 'update' && dupCount > 0) {
             confirmBtn.textContent = `💾 Nhập ${newCount} mới · Cập nhật ${dupCount}`;
           } else {
@@ -1253,9 +1411,11 @@ export const VocabIO = {
 
     let loadedItems = [];
     let loadedErrors = [];
+    let detectedMeta = '';
     let isJsonBackup = false;
     let loadedFileName = '';
 
+    // Tách <input type="file"> ra ngoài dropzone để tránh lặp click vô hạn khi bấm chọn tệp
     const bodyHtml = `
       <div class="io-template-bar">
         <span>📄 Chưa có file mẫu? Tải nhanh bảng 8 cột chuẩn:</span>
@@ -1265,11 +1425,11 @@ export const VocabIO = {
         </div>
       </div>
 
-      <div class="io-dropzone" id="tv-import-dropzone">
-        <input type="file" id="tv-import-file" accept=".xlsx,.xls,.csv,.json" style="display: none;" />
+      <input type="file" id="tv-import-file" accept=".xlsx,.xls,.csv,.tsv,.json" style="display: none;" />
+      <div class="io-dropzone" id="tv-import-dropzone" role="button" tabindex="0">
         <div class="io-dropzone-icon">📂</div>
         <div class="io-dropzone-title" id="tv-dropzone-title">Bấm để chọn tệp hoặc kéo thả vào đây</div>
-        <div class="io-dropzone-sub">Hỗ trợ Excel (.xlsx, .xls), CSV (.csv) và bản sao lưu JSON (.json)</div>
+        <div class="io-dropzone-sub">Hỗ trợ Excel (.xlsx, .xls), CSV (.csv, dấu phẩy/chấm phẩy/Tab) và sao lưu JSON (.json)</div>
       </div>
 
       <div class="form-row-2">
@@ -1351,6 +1511,7 @@ export const VocabIO = {
           previewEl.innerHTML = `
             <div class="io-stat-pills" style="margin-bottom: 10px;">
               <span class="io-stat-pill">📄 ${escapeHTML(loadedFileName)}</span>
+              ${detectedMeta ? `<span class="io-stat-pill">${escapeHTML(detectedMeta)}</span>` : ''}
               <span class="io-stat-pill ok">✓ Hợp lệ: ${annotated.length}</span>
               ${dupCount > 0 ? `<span class="io-stat-pill dup">⚠️ Trùng: ${dupCount}</span>` : ''}
               ${loadedErrors.length > 0 ? `<span class="io-stat-pill err">✕ Lỗi: ${loadedErrors.length}</span>` : ''}
@@ -1381,16 +1542,21 @@ export const VocabIO = {
             }
             ${
               loadedErrors.length > 0
-                ? `<div style="margin-top: 8px; font-size: 0.79rem; color: var(--shell-danger);">${loadedErrors.slice(0, 4).map((e) => `<div>⚠️ ${escapeHTML(e)}</div>`).join('')}</div>`
+                ? `<div style="margin-top: 8px; font-size: 0.79rem; color: var(--shell-danger);">${loadedErrors.slice(0, 5).map((e) => `<div>⚠️ ${escapeHTML(e)}</div>`).join('')}</div>`
                 : ''
             }
           `;
 
           confirmBtn.disabled = actionableCount === 0;
-          confirmBtn.textContent =
-            actionableCount > 0
-              ? `📥 Nhập ${actionableCount} từ vào kho`
-              : 'Không có từ hợp lệ để nhập';
+          if (annotated.length > 0 && actionableCount === 0) {
+            confirmBtn.textContent = 'Tất cả đều trùng (đổi chế độ trùng ở trên)';
+          } else if (actionableCount === 0) {
+            confirmBtn.textContent = 'Không có từ hợp lệ để nhập';
+          } else if (dupMode === 'update' && dupCount > 0) {
+            confirmBtn.textContent = `📥 Nhập ${newCount} mới · Cập nhật ${dupCount}`;
+          } else {
+            confirmBtn.textContent = `📥 Nhập ${actionableCount} từ vào kho`;
+          }
         };
 
         const handleFile = async (file) => {
@@ -1398,13 +1564,14 @@ export const VocabIO = {
           loadedFileName = file.name;
           loadedItems = [];
           loadedErrors = [];
+          detectedMeta = '';
           isJsonBackup = false;
           dropTitle.textContent = `📄 Đang đọc: ${file.name}`;
 
           const ext = (file.name.split('.').pop() || '').toLowerCase();
           try {
             if (ext === 'json') {
-              const text = await file.text();
+              const text = await readFileAsTextSmart(file);
               const parsed = JSON.parse(text);
               const arr = Array.isArray(parsed)
                 ? parsed
@@ -1442,18 +1609,34 @@ export const VocabIO = {
                       ? raw.relatedGrammarIds
                       : [],
                     level: Number.isFinite(raw.level) ? clampLevel(raw.level) : null,
-                    nextReviewAt: Number.isFinite(raw.nextReviewAt) ? raw.nextReviewAt : undefined,
+                    nextReviewAt: Number.isFinite(raw.nextReviewAt)
+                      ? raw.nextReviewAt
+                      : undefined,
                     correctCount: Number.isFinite(raw.correctCount) ? raw.correctCount : 0,
                     wrongCount: Number.isFinite(raw.wrongCount) ? raw.wrongCount : 0
                   });
                 });
               }
-            } else if (ext === 'csv') {
-              const text = await file.text();
-              const matrix = parseCSVText(text);
-              const res = parseMatrixRows(matrix);
+            } else if (ext === 'csv' || ext === 'tsv') {
+              const text = await readFileAsTextSmart(file);
+              const { rows, delimiter } =
+                ext === 'tsv'
+                  ? { rows: parseDelimitedText(text, '\t'), delimiter: '\t' }
+                  : parseCSVText(text);
+              const delimName =
+                delimiter === ';' ? 'chấm phẩy (;)' : delimiter === '\t' ? 'Tab' : 'phẩy (,)';
+              detectedMeta = `Phân cách: ${delimName}`;
+
+              const res = parseMatrixRows(rows);
               loadedItems = res.items;
               loadedErrors = res.errors;
+
+              if (loadedItems.length === 0 && res.detectedHeaders.length > 0) {
+                const colsDesc = res.detectedHeaders
+                  .map((c) => `${c.raw || '(trống)'} → ${c.field || 'bỏ qua'}`)
+                  .join(', ');
+                loadedErrors.unshift(`Các cột đọc được: ${colsDesc}`);
+              }
             } else if (ext === 'xlsx' || ext === 'xls') {
               if (!window.XLSX) {
                 loadedErrors = [
@@ -1472,7 +1655,9 @@ export const VocabIO = {
                 loadedErrors = res.errors;
               }
             } else {
-              loadedErrors = ['Định dạng tệp chưa được hỗ trợ. Hãy chọn .xlsx, .xls, .csv hoặc .json.'];
+              loadedErrors = [
+                'Định dạng tệp chưa được hỗ trợ. Hãy chọn .xlsx, .xls, .csv, .tsv hoặc .json.'
+              ];
             }
           } catch (err) {
             console.error('[VocabIO] Lỗi đọc file:', err);
@@ -1483,7 +1668,19 @@ export const VocabIO = {
           renderPreview();
         };
 
-        dropzone.addEventListener('click', () => fileInput.click());
+        const openPicker = () => {
+          fileInput.value = '';
+          fileInput.click();
+        };
+
+        dropzone.addEventListener('click', openPicker);
+        dropzone.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            openPicker();
+          }
+        });
+
         fileInput.addEventListener('change', () => {
           if (fileInput.files && fileInput.files[0]) {
             handleFile(fileInput.files[0]);
