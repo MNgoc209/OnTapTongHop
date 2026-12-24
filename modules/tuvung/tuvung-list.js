@@ -1058,8 +1058,8 @@ export const TuVungListModule = {
           const idx = list.findIndex((x) => x.id === item.id);
           if (idx !== -1) list[idx] = payload;
         } else {
-          // Từ mới thêm trực tiếp trên web xếp xuống cuối danh sách (d, c, b, a -> e -> j)
-          list.push(payload);
+          // Từ mới tạo từ form đẩy lên đầu danh sách (e, d, c, b, a)
+          list.unshift(payload);
         }
 
         if (syncSyn || syncAnt) {
@@ -1088,7 +1088,7 @@ export const TuVungListModule = {
               : `Đã cập nhật từ vựng${syncSuffix}!`
           );
         } else {
-          showToast(`Đã thêm từ vựng mới vào cuối danh sách${syncSuffix}!`);
+          showToast(`Đã thêm từ vựng mới${syncSuffix}!`);
         }
 
         this.renderDynamic();
