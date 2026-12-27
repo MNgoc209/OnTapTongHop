@@ -2999,7 +2999,7 @@ select optgroup,
     flex-shrink: 0;
 }
 
-/* Xem trước danh sách Dán nhanh mẫu AI Ngữ pháp */
+/* Xem trước danh sách Dán nhanh mẫu AI Ngữ pháp / Từ vựng */
 .gm-paste-preview-list {
     display: flex;
     flex-direction: column;
@@ -5603,6 +5603,77 @@ select optgroup,
     }
 }
 
+/* ==========================================================
+   21. NÚT MŨI TÊN LÊN NHANH ĐẦU TRANG (DANH SÁCH TỪ VỰNG & NGỮ PHÁP)
+   ========================================================== */
+.list-scroll-top-btn {
+    position: fixed;
+    right: 24px;
+    bottom: 26px;
+    z-index: 900;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border-radius: 50%;
+    border: 1.5px solid var(--shell-border);
+    background: var(--shell-primary);
+    color: var(--shell-primary-text);
+    font-family: inherit;
+    font-size: 1.2rem;
+    font-weight: 800;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: var(--shell-card-glow-hover), 0 6px 18px rgba(20, 12, 34, 0.14);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transform: translateY(14px) scale(0.92);
+    transition:
+        opacity 0.22s ease,
+        transform 0.22s ease,
+        visibility 0.22s ease,
+        background 0.18s ease,
+        border-color 0.18s ease,
+        box-shadow 0.18s ease;
+}
+
+.list-scroll-top-btn.visible {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transform: translateY(0) scale(1);
+}
+
+.list-scroll-top-btn:hover {
+    background: var(--shell-primary-hover);
+    border-color: var(--shell-accent-strong);
+    transform: translateY(-3px) scale(1.05);
+    box-shadow: 0 0 0 3px var(--shell-focus-ring), 0 10px 24px rgba(20, 12, 34, 0.18);
+}
+
+.list-scroll-top-btn:active {
+    transform: translateY(0) scale(0.96);
+}
+
+.list-scroll-top-btn:focus-visible {
+    outline: none;
+    border-color: var(--shell-accent-strong);
+    box-shadow: 0 0 0 4px var(--shell-focus-ring);
+}
+
+@media (max-width: 768px) {
+    .list-scroll-top-btn {
+        right: 16px;
+        bottom: 18px;
+        width: 42px;
+        height: 42px;
+        font-size: 1.12rem;
+    }
+}
+
 /* Tôn trọng cài đặt giảm chuyển động của hệ điều hành */
 @media (prefers-reduced-motion: reduce) {
     .xmas-flake,
@@ -5612,5 +5683,9 @@ select optgroup,
     .bf-sway,
     .cloud-status-dot {
         animation: none !important;
+    }
+
+    .list-scroll-top-btn {
+        transition: opacity 0.15s ease !important;
     }
 }

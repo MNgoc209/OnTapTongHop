@@ -41,6 +41,7 @@ export const NguPhapListModule = {
   pendingJumpId: null, // Nhận lệnh nhảy tới thẻ từ mục Ngữ pháp liên quan bên Từ vựng
   highlightTimer: null,
   _isComposing: false,
+  _scrollTopHandler: null,
 
   mount(container, navigateTo) {
     this.container = container;
@@ -59,6 +60,10 @@ export const NguPhapListModule = {
   unmount() {
     clearTimeout(this.highlightTimer);
     this._isComposing = false;
+    if (this._scrollTopHandler) {
+      window.removeEventListener('scroll', this._scrollTopHandler);
+      this._scrollTopHandler = null;
+    }
   },
 
   render() {
@@ -111,6 +116,16 @@ export const NguPhapListModule = {
 
         <div class="level-legend" id="np-level-legend"></div>
         <div class="item-list" id="np-item-list"></div>
+
+        <button
+          type="button"
+          class="list-scroll-top-btn"
+          id="np-scroll-top-btn"
+          title="Lên nhanh đầu trang"
+          aria-label="Lên nhanh đầu trang"
+        >
+          <span aria-hidden="true">↑</span>
+        </button>
       </div>
     `;
 
@@ -175,6 +190,28 @@ export const NguPhapListModule = {
       this.renderDynamic();
       searchInput.focus();
     });
+
+    // Gắn nút mũi tên lên nhanh đầu trang (tự hiện khi cuộn xuống > 260px)
+    const scrollTopBtn = this.container.querySelector('#np-scroll-top-btn');
+    if (this._scrollTopHandler) {
+      window.removeEventListener('scroll', this._scrollTopHandler);
+      this._scrollTopHandler = null;
+    }
+    if (scrollTopBtn) {
+      this._scrollTopHandler = () => {
+        const scrollY =
+          window.scrollY || document.documentElement.scrollTop || 0;
+        scrollTopBtn.classList.toggle('visible', scrollY > 260);
+      };
+      window.addEventListener('scroll', this._scrollTopHandler, {
+        passive: true
+      });
+      this._scrollTopHandler();
+
+      scrollTopBtn.addEventListener('click', () => {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+    }
   },
 
   addSearchTermsFromText(text) {

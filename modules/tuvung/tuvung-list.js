@@ -45,6 +45,7 @@ export const TuVungListModule = {
   qvCurrent: null,
   highlightTimer: null,
   _isComposing: false,
+  _scrollTopHandler: null,
 
   mount(container, navigateTo) {
     this.container = container;
@@ -57,11 +58,12 @@ export const TuVungListModule = {
   unmount() {
     clearTimeout(this.highlightTimer);
     this._isComposing = false;
+    if (this._scrollTopHandler) {
+      window.removeEventListener('scroll', this._scrollTopHandler);
+      this._scrollTopHandler = null;
+    }
   },
 
-  /**
-   * Giữ tương thích với mọi lệnh gọi this.render() — KHÔNG phá hủy ô tìm kiếm đang gõ IME
-   */
   render() {
     if (!this.container) return;
     if (!this.container.querySelector('#tv-item-list')) {
@@ -71,8 +73,7 @@ export const TuVungListModule = {
   },
 
   /**
-   * Vẽ khung cố định 1 lần duy nhất để giữ nguyên ô <input> tìm kiếm (sửa dứt điểm lỗi IME Kanji)
-   * Gắn class vocab-font-scope để nút A- / A / A+ chỉ đổi cỡ chữ riêng cho khu vực Từ vựng
+   * Vẽ khung cố định 1 lần duy nhất để giữ nguyên ô <input> tìm kiếm (chống ngắt IME Kanji)
    */
   renderShell() {
     this.container.innerHTML = `
@@ -113,6 +114,16 @@ export const TuVungListModule = {
 
         <div class="level-legend" id="tv-level-legend"></div>
         <div class="item-list" id="tv-item-list"></div>
+
+        <button
+          type="button"
+          class="list-scroll-top-btn"
+          id="tv-scroll-top-btn"
+          title="Lên nhanh đầu trang"
+          aria-label="Lên nhanh đầu trang"
+        >
+          <span aria-hidden="true">↑</span>
+        </button>
       </div>
     `;
 
@@ -177,6 +188,28 @@ export const TuVungListModule = {
       this.renderDynamic();
       searchInput.focus();
     });
+
+    // Gắn nút mũi tên lên nhanh đầu trang (tự hiện khi cuộn xuống > 260px)
+    const scrollTopBtn = this.container.querySelector('#tv-scroll-top-btn');
+    if (this._scrollTopHandler) {
+      window.removeEventListener('scroll', this._scrollTopHandler);
+      this._scrollTopHandler = null;
+    }
+    if (scrollTopBtn) {
+      this._scrollTopHandler = () => {
+        const scrollY =
+          window.scrollY || document.documentElement.scrollTop || 0;
+        scrollTopBtn.classList.toggle('visible', scrollY > 260);
+      };
+      window.addEventListener('scroll', this._scrollTopHandler, {
+        passive: true
+      });
+      this._scrollTopHandler();
+
+      scrollTopBtn.addEventListener('click', () => {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+    }
   },
 
   addSearchTermsFromText(text) {
@@ -210,22 +243,19 @@ export const TuVungListModule = {
     this.renderDynamic();
   },
 
-  /**
-   * Mở hộp thoại Xem nhanh cho Từ vựng hoặc Ngữ pháp liên kết (hỗ trợ dây chuyền & Quay lại)
-   */
   openQuickView(targetId, isChained = false, kind = 'vocab') {
-    const exists =
-      kind === 'grammar'
-        ? getGrammarList().some((x) => x.id === targetId)
-        : getVocabList().some((x) => x.id === targetId);
-
-    if (!exists) {
-      showToast(
-        kind === 'grammar'
-          ? 'Mẫu ngữ pháp liên kết không còn trong kho!'
-          : 'Từ được liên kết không còn trong danh sách!'
-      );
-      return;
+    if (kind === 'grammar') {
+      const allGrammar = getGrammarList();
+      if (!allGrammar.some((g) => g.id === targetId)) {
+        showToast('Mẫu ngữ pháp được liên kết không còn trong danh sách!');
+        return;
+      }
+    } else {
+      const allList = getVocabList();
+      if (!allList.some((x) => x.id === targetId)) {
+        showToast('Từ vựng được liên kết không còn trong danh sách!');
+        return;
+      }
     }
 
     if (
