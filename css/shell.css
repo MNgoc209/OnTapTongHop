@@ -5715,7 +5715,7 @@ ruby.jp-ruby {
     -webkit-ruby-position: before;
     ruby-align: center;
     white-space: nowrap;
-    line-height: 1;
+    line-height: 1.15;
 }
 
 ruby.jp-ruby rp {
@@ -5725,14 +5725,14 @@ ruby.jp-ruby rp {
 ruby.jp-ruby rt {
     font-size: 0.56em;
     font-weight: 600;
-    line-height: 1.18;
+    line-height: 1.24;
     letter-spacing: 0.01em;
     color: var(--shell-text-muted);
     user-select: none;
     -webkit-user-select: none;
 }
 
-/* Khi phiên âm nằm trong cụm in đậm của Ngữ pháp */
+/* Khi phiên âm nằm trong cụm in đậm của Ngữ pháp / Phân tích câu */
 .gm-md-bold ruby.jp-ruby rt,
 .gm-md-content strong ruby.jp-ruby rt {
     color: var(--gm-strong-color);
@@ -5748,13 +5748,802 @@ ruby.jp-ruby rt {
 [data-furigana="on"] .gm-md-table td:has(ruby.jp-ruby),
 [data-furigana="on"] .gm-md-table th:has(ruby.jp-ruby),
 [data-furigana="on"] .gm-answer-text:has(ruby.jp-ruby),
-[data-furigana="on"] .match-tile-meaning:has(ruby.jp-ruby) {
-    line-height: 2.02;
+[data-furigana="on"] .match-tile-meaning:has(ruby.jp-ruby),
+[data-furigana="on"] .sa-chunk-jp:has(ruby.jp-ruby),
+[data-furigana="on"] .sa-note-list li:has(ruby.jp-ruby),
+[data-furigana="on"] .sa-table td:has(ruby.jp-ruby),
+[data-furigana="on"] .sa-preview-jp:has(ruby.jp-ruby) {
+    line-height: 2.08;
+}
+
+[data-furigana="on"] .sa-sentence-flow:has(ruby.jp-ruby) {
+    line-height: 2.22;
+}
+
+/* Riêng Web máy tính (Desktop): đẩy nhẹ phiên âm lên thoáng hơn Kanji, Mobile giữ nguyên */
+@media (hover: hover) and (pointer: fine) {
+    ruby.jp-ruby rt {
+        position: relative;
+        top: -0.22em;
+    }
+
+    [data-furigana="on"] .multiline-text:has(ruby.jp-ruby),
+    [data-furigana="on"] .vocab-meaning:has(ruby.jp-ruby),
+    [data-furigana="on"] .gm-md-line:has(ruby.jp-ruby),
+    [data-furigana="on"] .gm-md-list li:has(ruby.jp-ruby),
+    [data-furigana="on"] .gm-md-table td:has(ruby.jp-ruby),
+    [data-furigana="on"] .gm-md-table th:has(ruby.jp-ruby),
+    [data-furigana="on"] .gm-answer-text:has(ruby.jp-ruby),
+    [data-furigana="on"] .match-tile-meaning:has(ruby.jp-ruby),
+    [data-furigana="on"] .sa-chunk-jp:has(ruby.jp-ruby),
+    [data-furigana="on"] .sa-note-list li:has(ruby.jp-ruby),
+    [data-furigana="on"] .sa-table td:has(ruby.jp-ruby),
+    [data-furigana="on"] .sa-preview-jp:has(ruby.jp-ruby) {
+        line-height: 2.26;
+    }
+
+    [data-furigana="on"] .sa-sentence-flow:has(ruby.jp-ruby) {
+        line-height: 2.38;
+    }
 }
 
 /* Khi tắt nút "あ Phiên âm: Ẩn" (Kiểu 1): ẩn sạch chữ nhỏ trên đầu Kanji, giữ nguyên tiêu đề Từ vựng */
 [data-furigana="off"] ruby.jp-ruby rt {
     display: none;
+}
+
+/* ==========================================================
+   23. MODULE PHÂN TÍCH CÂU (HỌC TẬP & GAME · BẢNG MÀU PASTEL TỪ LOẠI)
+   ========================================================== */
+:root {
+    /* Nhãn nguồn Học tập & Game (Sáng) */
+    --src-study-bg: #eaf3ff;
+    --src-study-bd: #bad6fb;
+    --src-study-tx: #255ca6;
+
+    --src-game-bg: #f3ecff;
+    --src-game-bd: #d3bffa;
+    --src-game-tx: #6439a8;
+
+    /* 7 tông Pastel dịu mắt cho Từ loại (Sáng) */
+    --pos-noun-bg: #edf5ff;
+    --pos-noun-bd: #bdd9fc;
+    --pos-noun-tx: #255da3;
+    --pos-noun-line: #5b9bf0;
+
+    --pos-verb-bg: #eaf8f1;
+    --pos-verb-bd: #b2e2ca;
+    --pos-verb-tx: #1c704c;
+    --pos-verb-line: #45b884;
+
+    --pos-adj-bg: #fff3e8;
+    --pos-adj-bd: #f8cfa8;
+    --pos-adj-tx: #a8541a;
+    --pos-adj-line: #eb9350;
+
+    --pos-adv-bg: #f4eeff;
+    --pos-adv-bd: #d5c1fa;
+    --pos-adv-tx: #633ca6;
+    --pos-adv-line: #9e73eb;
+
+    --pos-part-bg: #ffeff4;
+    --pos-part-bd: #f7c2d3;
+    --pos-part-tx: #ab395d;
+    --pos-part-line: #ea789b;
+
+    --pos-aux-bg: #e9f8f8;
+    --pos-aux-bd: #aee1e2;
+    --pos-aux-tx: #196d73;
+    --pos-aux-line: #41b5bc;
+
+    --pos-other-bg: #f3f4fa;
+    --pos-other-bd: #d4d7ee;
+    --pos-other-tx: #505685;
+    --pos-other-line: #8c93c7;
+}
+
+[data-theme="dark"] {
+    /* Nhãn nguồn Học tập & Game (Tối) */
+    --src-study-bg: rgba(130, 188, 255, 0.16);
+    --src-study-bd: rgba(158, 204, 255, 0.36);
+    --src-study-tx: #b8dcff;
+
+    --src-game-bg: rgba(196, 168, 255, 0.18);
+    --src-game-bd: rgba(212, 188, 255, 0.40);
+    --src-game-tx: #e4d4ff;
+
+    /* 7 tông Pastel phát sáng dịu trên nền Tối */
+    --pos-noun-bg: rgba(126, 186, 255, 0.15);
+    --pos-noun-bd: rgba(156, 204, 255, 0.34);
+    --pos-noun-tx: #b5daff;
+    --pos-noun-line: #7ebaff;
+
+    --pos-verb-bg: rgba(114, 224, 174, 0.14);
+    --pos-verb-bd: rgba(144, 232, 192, 0.34);
+    --pos-verb-tx: #a7f2ce;
+    --pos-verb-line: #72e0ae;
+
+    --pos-adj-bg: rgba(255, 186, 128, 0.15);
+    --pos-adj-bd: rgba(255, 200, 152, 0.35);
+    --pos-adj-tx: #ffd4ab;
+    --pos-adj-line: #ffba80;
+
+    --pos-adv-bg: rgba(196, 168, 255, 0.16);
+    --pos-adv-bd: rgba(212, 188, 255, 0.36);
+    --pos-adv-tx: #e2d1ff;
+    --pos-adv-line: #c4a8ff;
+
+    --pos-part-bg: rgba(255, 154, 186, 0.15);
+    --pos-part-bd: rgba(255, 178, 202, 0.35);
+    --pos-part-tx: #ffc4d7;
+    --pos-part-line: #ff9aba;
+
+    --pos-aux-bg: rgba(112, 224, 228, 0.14);
+    --pos-aux-bd: rgba(142, 232, 236, 0.34);
+    --pos-aux-tx: #a6f0f2;
+    --pos-aux-line: #70e0e4;
+
+    --pos-other-bg: rgba(182, 188, 232, 0.15);
+    --pos-other-bd: rgba(200, 206, 244, 0.32);
+    --pos-other-tx: #d6daff;
+    --pos-other-line: #b6bce8;
+}
+
+/* Dải lọc nguồn & nhãn phụ */
+.sa-source-filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 14px;
+}
+
+.sa-filter-divider {
+    width: 1px;
+    height: 18px;
+    background: var(--shell-border);
+    margin: 0 3px;
+}
+
+.sa-tag-filter-chip {
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px dashed var(--shell-border);
+    background: var(--shell-surface);
+    color: var(--shell-text-muted);
+    font-family: inherit;
+    font-size: 0.75rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+
+.sa-tag-filter-chip:hover {
+    border-color: var(--shell-accent-strong);
+    color: var(--shell-text);
+}
+
+.sa-tag-filter-chip.active {
+    border-style: solid;
+    border-color: var(--shell-accent-strong);
+    background: var(--shell-surface-soft);
+    color: var(--shell-accent-strong);
+}
+
+/* Phần đầu thẻ Phân tích câu */
+.sa-card {
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+}
+
+.sa-card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.sa-card-top-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    flex-wrap: wrap;
+}
+
+.sa-badges-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+
+.sa-source-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 800;
+    border: 1px solid transparent;
+}
+
+.sa-source-badge.is-study {
+    background: var(--src-study-bg);
+    border-color: var(--src-study-bd);
+    color: var(--src-study-tx);
+}
+
+.sa-source-badge.is-game {
+    background: var(--src-game-bg);
+    border-color: var(--src-game-bd);
+    color: var(--src-game-tx);
+}
+
+.sa-subtag {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 0.74rem;
+    font-weight: 700;
+    background: var(--shell-bg);
+    border: 1px solid var(--shell-border);
+    color: var(--shell-text-muted);
+}
+
+.sa-top-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    flex-shrink: 0;
+}
+
+.sa-toggle-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 11px;
+    border-radius: 999px;
+    border: 1px solid var(--shell-border);
+    background: var(--shell-surface-soft);
+    color: var(--shell-text-muted);
+    font-family: inherit;
+    font-size: 0.77rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: border-color 0.16s ease, color 0.16s ease, background 0.16s ease;
+}
+
+.sa-toggle-btn:hover,
+.sa-toggle-btn.is-accent {
+    border-color: var(--shell-accent-strong);
+    color: var(--shell-accent-strong);
+}
+
+/* Khung câu gốc tương tác (click từng từ xem nghĩa) */
+.sa-stage-box {
+    padding: 15px 16px 13px;
+    border-radius: 15px;
+    background: var(--shell-bg);
+    border: 1px solid var(--shell-border);
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+}
+
+.sa-sentence-flow {
+    font-size: clamp(1.22rem, 2.3vw, 1.48rem);
+    font-weight: 700;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    row-gap: 4px;
+}
+
+.sa-token {
+    font-family: inherit;
+    font-size: inherit;
+    font-weight: 700;
+    position: relative;
+    display: inline-flex;
+    align-items: flex-end;
+    padding: 3px 5px 6px;
+    margin: 0 1.5px;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--shell-text);
+    line-height: 1.2;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.13s ease, opacity 0.18s ease;
+}
+
+.sa-token::after {
+    content: "";
+    position: absolute;
+    left: 5px;
+    right: 5px;
+    bottom: 1.5px;
+    height: 2.6px;
+    border-radius: 999px;
+    background-color: var(--tok-line);
+    opacity: 0.85;
+    transition: height 0.13s ease, opacity 0.13s ease;
+}
+
+.sa-token:hover {
+    background-color: var(--tok-bg);
+    transform: translateY(-1px);
+}
+
+.sa-token:hover::after,
+.sa-token.is-active::after {
+    height: 3.6px;
+    opacity: 1;
+}
+
+.sa-token.is-active,
+.sa-token.is-chunk-match {
+    background-color: var(--tok-bg);
+    border-color: var(--tok-bd);
+}
+
+.sa-token.is-dimmed,
+.sa-punct.is-dimmed {
+    opacity: 0.24;
+}
+
+.sa-punct {
+    padding: 3px 1px 6px;
+    color: var(--shell-text-muted);
+    user-select: none;
+    transition: opacity 0.18s ease;
+}
+
+.sa-punct.is-space {
+    width: 0.36em;
+    padding: 0;
+}
+
+/* Hộp giải nghĩa bung dưới câu khi bấm vào 1 từ */
+.sa-token-inspector {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 15px;
+    border-radius: 13px;
+    background: var(--tok-bg);
+    border: 1.5px solid var(--tok-bd);
+    animation: drawerFade 0.18s ease;
+}
+
+.sa-inspector-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 7px;
+}
+
+.sa-inspector-word {
+    font-size: 1.14rem;
+    font-weight: 800;
+    color: var(--shell-text);
+}
+
+.sa-inspector-reading {
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: var(--shell-reading-color);
+}
+
+.sa-inspector-base {
+    font-size: 0.76rem;
+    font-weight: 700;
+    padding: 2px 9px;
+    border-radius: 999px;
+    background: var(--shell-surface);
+    border: 1px solid var(--shell-border);
+    color: var(--shell-text-muted);
+}
+
+.sa-inspector-meaning {
+    margin-top: 5px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--shell-text);
+    line-height: 1.52;
+}
+
+.sa-close-inspector {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    border: 1px solid var(--shell-border);
+    background: var(--shell-surface);
+    color: var(--shell-text-muted);
+    font-family: inherit;
+    font-size: 0.8rem;
+    font-weight: 800;
+    cursor: pointer;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.sa-close-inspector:hover {
+    border-color: var(--shell-accent-strong);
+    color: var(--shell-text);
+}
+
+.sa-sentence-vi {
+    padding: 9px 13px;
+    border-radius: 12px;
+    background: var(--shell-surface-soft);
+    border: 1px solid var(--shell-border);
+    font-size: 0.92rem;
+    font-weight: 600;
+    color: var(--shell-text);
+    line-height: 1.5;
+}
+
+/* Dải chip chú thích màu từ loại bấm lọc nổi bật */
+.sa-legend-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+
+.sa-legend-label {
+    font-size: 0.73rem;
+    font-weight: 700;
+    color: var(--shell-text-muted);
+    margin-right: 2px;
+}
+
+.sa-legend-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--shell-border);
+    background: var(--shell-surface);
+    color: var(--shell-text-muted);
+    font-family: inherit;
+    font-size: 0.74rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.sa-legend-chip:hover,
+.sa-legend-chip.is-active {
+    background: var(--tok-bg);
+    border-color: var(--tok-bd);
+    color: var(--tok-tx);
+}
+
+.sa-legend-dot {
+    width: 7.5px;
+    height: 7.5px;
+    border-radius: 50%;
+    background: var(--tok-line);
+    flex-shrink: 0;
+}
+
+/* Ngăn kéo chi tiết (Cấu trúc câu, Điểm lưu ý & Bảng gốc) */
+.sa-drawer {
+    padding-top: 14px;
+    border-top: 1px dashed var(--shell-border);
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+    animation: drawerFade 0.2s ease;
+}
+
+.sa-section-head {
+    font-size: 0.76rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: var(--shell-text-muted);
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+/* Lưới Cấu trúc câu 2 cột */
+.sa-chunks-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.sa-chunk-card {
+    background: var(--shell-bg);
+    border: 1.5px solid var(--shell-border);
+    border-radius: 14px;
+    padding: 11px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    cursor: pointer;
+    transition: border-color 0.16s ease, transform 0.13s ease, box-shadow 0.16s ease;
+}
+
+.sa-chunk-card:hover {
+    border-color: var(--shell-accent-strong);
+    transform: translateY(-1px);
+}
+
+.sa-chunk-card.is-selected {
+    border-color: var(--shell-accent-strong);
+    box-shadow: 0 0 0 3px var(--shell-focus-ring);
+}
+
+.sa-chunk-card.is-main {
+    background: var(--shell-surface-soft);
+    border: 1.8px solid var(--shell-accent-strong);
+    box-shadow: 0 2px 12px var(--shell-focus-ring);
+}
+
+.sa-chunk-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+}
+
+.sa-role-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 9px;
+    border-radius: 999px;
+    font-size: 0.73rem;
+    font-weight: 800;
+    background: var(--shell-surface);
+    border: 1px solid var(--shell-border);
+    color: var(--shell-text-muted);
+}
+
+.sa-chunk-card.is-main .sa-role-pill {
+    background: var(--shell-primary);
+    border-color: transparent;
+    color: var(--shell-primary-text);
+}
+
+.sa-chunk-num {
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: var(--shell-text-muted);
+}
+
+.sa-chunk-jp {
+    font-size: 1.04rem;
+    font-weight: 700;
+    color: var(--shell-text);
+}
+
+.sa-chunk-meaning {
+    font-size: 0.86rem;
+    color: var(--shell-text-muted);
+    line-height: 1.48;
+}
+
+/* Nhãn Pastel cho Loại từ (dùng trong hộp giải nghĩa & bảng gốc) */
+.sa-pos-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 11px;
+    border-radius: 999px;
+    font-size: 0.77rem;
+    font-weight: 700;
+    line-height: 1.35;
+    border: 1px solid transparent;
+}
+
+.sa-pos-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: currentColor;
+    opacity: 0.78;
+    flex-shrink: 0;
+}
+
+.sa-pos-pill.pos-noun {
+    background: var(--pos-noun-bg);
+    border-color: var(--pos-noun-bd);
+    color: var(--pos-noun-tx);
+}
+
+.sa-pos-pill.pos-verb {
+    background: var(--pos-verb-bg);
+    border-color: var(--pos-verb-bd);
+    color: var(--pos-verb-tx);
+}
+
+.sa-pos-pill.pos-adj {
+    background: var(--pos-adj-bg);
+    border-color: var(--pos-adj-bd);
+    color: var(--pos-adj-tx);
+}
+
+.sa-pos-pill.pos-adv {
+    background: var(--pos-adv-bg);
+    border-color: var(--pos-adv-bd);
+    color: var(--pos-adv-tx);
+}
+
+.sa-pos-pill.pos-part {
+    background: var(--pos-part-bg);
+    border-color: var(--pos-part-bd);
+    color: var(--pos-part-tx);
+}
+
+.sa-pos-pill.pos-aux {
+    background: var(--pos-aux-bg);
+    border-color: var(--pos-aux-bd);
+    color: var(--pos-aux-tx);
+}
+
+.sa-pos-pill.pos-other {
+    background: var(--pos-other-bg);
+    border-color: var(--pos-other-bd);
+    color: var(--pos-other-tx);
+}
+
+/* Hộp Điểm ngữ pháp & Sắc thái đáng chú ý */
+.sa-notes-box {
+    padding: 13px 16px;
+    border-radius: 14px;
+    background: var(--detail-extra-bg);
+    border: 1px solid var(--detail-extra-border);
+    font-size: 0.89rem;
+    line-height: 1.6;
+}
+
+.sa-note-list {
+    margin: 4px 0 0;
+    padding-left: 19px;
+}
+
+.sa-note-list li {
+    margin-bottom: 6px;
+}
+
+.sa-note-list li:last-child {
+    margin-bottom: 0;
+}
+
+/* Bảng Từ loại gốc từ AI (thu gọn, bấm "📋 Bảng gốc" để mở) */
+.sa-table-wrap {
+    width: 100%;
+    overflow-x: auto;
+    border-radius: 13px;
+    border: 1px solid var(--shell-border);
+    background: var(--shell-surface);
+}
+
+.sa-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.86rem;
+    min-width: 520px;
+}
+
+.sa-table th,
+.sa-table td {
+    padding: 9px 12px;
+    border-bottom: 1px solid var(--shell-border);
+    text-align: left;
+    vertical-align: middle;
+}
+
+.sa-table th {
+    background: var(--gm-table-head-bg);
+    color: var(--shell-text);
+    font-size: 0.78rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+}
+
+.sa-table tbody tr:nth-child(even) {
+    background: var(--gm-table-stripe);
+}
+
+.sa-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+.sa-word-cell {
+    font-size: 0.98rem;
+    font-weight: 800;
+    color: var(--shell-text);
+    white-space: nowrap;
+}
+
+.sa-reading-cell {
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: var(--shell-reading-color);
+    white-space: nowrap;
+}
+
+/* Nút chọn nguồn 📚 Học tập / 🎮 Game & gợi ý nhãn trong Modal Dán / Sửa */
+.sa-source-toggle-group {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+}
+
+.sa-source-toggle-btn {
+    padding: 9px 10px;
+    border-radius: 11px;
+    border: 1.5px solid var(--shell-border);
+    background: var(--shell-bg);
+    color: var(--shell-text-muted);
+    font-family: inherit;
+    font-size: 0.86rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.sa-source-toggle-btn:hover {
+    border-color: var(--shell-accent-strong);
+    color: var(--shell-text);
+}
+
+.sa-source-toggle-btn.active {
+    background: var(--shell-primary);
+    border-color: transparent;
+    color: var(--shell-primary-text);
+    box-shadow: 0 2px 10px var(--shell-focus-ring);
+}
+
+.sa-subtag-suggest-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: -6px;
+}
+
+.sa-preview-jp {
+    font-size: 0.98rem;
+    font-weight: 700;
+    color: var(--shell-text);
+    margin-top: 4px;
+    line-height: 1.65;
+}
+
+@media (max-width: 768px) {
+    .sa-chunks-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .sa-stage-box {
+        padding: 13px 13px 11px;
+    }
+
+    .sa-sentence-flow {
+        font-size: 1.18rem;
+    }
 }
 
 /* Tôn trọng cài đặt giảm chuyển động của hệ điều hành */

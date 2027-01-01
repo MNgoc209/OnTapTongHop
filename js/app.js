@@ -13,6 +13,8 @@ import { TuVungReviewModule } from '../modules/tuvung/tuvung-review.js';
 import { getGrammarList } from '../modules/nguphap/nguphap-data.js';
 import { NguPhapListModule } from '../modules/nguphap/nguphap-list.js';
 import { NguPhapReviewModule } from '../modules/nguphap/nguphap-review.js';
+import { getSentenceList } from '../modules/phantich/phantich-data.js';
+import { PhanTichListModule } from '../modules/phantich/phantich-list.js';
 
 const ROUTES = {
   home: HomeModule,
@@ -20,7 +22,8 @@ const ROUTES = {
   'tuvung-reading': TuVungReadingModule,
   'tuvung-review': TuVungReviewModule,
   'nguphap-list': NguPhapListModule,
-  'nguphap-review': NguPhapReviewModule
+  'nguphap-review': NguPhapReviewModule,
+  'phantich-list': PhanTichListModule
 };
 
 // Thông tin nhận diện cho 5 bộ màu (kèm nhãn riêng cho nút hiệu ứng rơi)
@@ -111,18 +114,21 @@ let currentModule = null;
 let currentRoute = 'home';
 
 /**
- * Cập nhật số lượng từ vựng, ngữ pháp và số từ đến hạn ôn trên Sidebar
+ * Cập nhật số lượng từ vựng, ngữ pháp, câu phân tích và số từ đến hạn ôn trên Sidebar
  */
 function updateSidebarCounts() {
   const vocab = getVocabList();
   const grammar = getGrammarList();
+  const sentences = getSentenceList();
 
   const tvBadge = document.getElementById('nav-count-tuvung');
   const npBadge = document.getElementById('nav-count-nguphap');
+  const ptBadge = document.getElementById('nav-count-phantich');
   const dueBadge = document.getElementById('nav-due-tuvung');
 
   if (tvBadge) tvBadge.textContent = vocab.length;
   if (npBadge) npBadge.textContent = grammar.length;
+  if (ptBadge) ptBadge.textContent = sentences.length;
 
   if (dueBadge) {
     const dueCount = getKanjiPracticeEligible(vocab).filter(
@@ -252,7 +258,7 @@ function renderCloudUI(state) {
       </div>
 
       <p class="cloud-popover-note">
-        Tự động đồng bộ Từ vựng, Ngữ pháp &amp; Cài đặt giao diện mỗi khi có thay đổi.
+        Tự động đồng bộ Từ vựng, Ngữ pháp, Phân tích câu &amp; Cài đặt giao diện mỗi khi có thay đổi.
       </p>
     `;
 
@@ -511,7 +517,7 @@ function applyVocabFont(size, persist = true) {
 
 /**
  * Bật / tắt hiển thị phiên âm Furigana nhỏ trên đầu Kanji (Kiểu 1):
- * - 'on': Hiện phiên âm trên đầu Kanji ở cả Từ vựng & Ngữ pháp
+ * - 'on': Hiện phiên âm trên đầu Kanji ở Từ vựng, Ngữ pháp & Phân tích câu
  * - 'off': Ẩn phiên âm trên đầu Kanji để tự kiểm tra đọc (giữ nguyên cách đọc màu cạnh tiêu đề từ vựng)
  */
 function applyFurigana(state, persist = true) {

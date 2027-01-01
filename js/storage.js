@@ -10,6 +10,7 @@ const PREFIX = 'ontap_tonghop_';
 const SYNCABLE_KEYS = new Set([
   'tuvung:items',
   'nguphap:items',
+  'phantich:items',
   'chung:theme',
   'chung:palette',
   'chung:snow',

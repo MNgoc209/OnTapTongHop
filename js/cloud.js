@@ -115,14 +115,22 @@ function stableStringify(value) {
 }
 
 /**
- * Tính mã băm nhẹ (FNV-1a 2 lớp) cho gói dữ liệu để nhận biết có thay đổi thực sự hay không
+ * Tính mã băm nhẹ (FNV-1a 2 lớp) cho gói dữ liệu để nhận biết có thay đổi thực sự hay không.
+ * - Chỉ đưa `sentences` vào payload băm khi có ít nhất 1 câu phân tích để giữ nguyên mã băm cũ
+ *   cho các tài khoản vừa nâng cấp (tránh báo lệch dữ liệu giả).
  */
 function computeSnapshotHash(snapshot) {
-  const text = stableStringify({
+  const sentences = Array.isArray(snapshot.sentences) ? snapshot.sentences : [];
+  const payload = {
     vocab: Array.isArray(snapshot.vocab) ? snapshot.vocab : [],
     grammar: Array.isArray(snapshot.grammar) ? snapshot.grammar : [],
     prefs: snapshot.prefs || {}
-  });
+  };
+  if (sentences.length > 0) {
+    payload.sentences = sentences;
+  }
+
+  const text = stableStringify(payload);
 
   let h1 = 0x811c9dc5;
   let h2 = 0x9e3779b9;
@@ -137,16 +145,18 @@ function computeSnapshotHash(snapshot) {
 }
 
 /**
- * Đọc toàn bộ ảnh chụp dữ liệu hiện tại trên máy (Từ vựng + Ngữ pháp + Giao diện)
+ * Đọc toàn bộ ảnh chụp dữ liệu hiện tại trên máy (Từ vựng + Ngữ pháp + Phân tích câu + Giao diện)
  */
 function getLocalSnapshot() {
   const vocab = Storage.load('tuvung', 'items', []);
   const grammar = Storage.load('nguphap', 'items', []);
+  const sentences = Storage.load('phantich', 'items', []);
   const prefs = Storage.getPrefs();
 
   const snapshot = {
     vocab: Array.isArray(vocab) ? vocab : [],
     grammar: Array.isArray(grammar) ? grammar : [],
+    sentences: Array.isArray(sentences) ? sentences : [],
     prefs
   };
 
@@ -164,6 +174,7 @@ function normalizeRemoteDoc(rawDoc) {
 
   const vocab = Array.isArray(rawDoc.vocab) ? rawDoc.vocab : [];
   const grammar = Array.isArray(rawDoc.grammar) ? rawDoc.grammar : [];
+  const sentences = Array.isArray(rawDoc.sentences) ? rawDoc.sentences : [];
   const rawPrefs = rawDoc.prefs && typeof rawDoc.prefs === 'object' ? rawDoc.prefs : {};
 
   const allowedPalettes = ['pink', 'rainbow', 'xmas-snow', 'xmas-berry', 'blue-floral'];
@@ -176,7 +187,7 @@ function normalizeRemoteDoc(rawDoc) {
     furigana: rawPrefs.furigana === 'off' ? 'off' : 'on'
   };
 
-  const snapshot = { vocab, grammar, prefs };
+  const snapshot = { vocab, grammar, sentences, prefs };
   return {
     ...snapshot,
     hash: computeSnapshotHash(snapshot),
@@ -187,10 +198,14 @@ function normalizeRemoteDoc(rawDoc) {
 }
 
 /**
- * Kiểm tra gói dữ liệu có chứa từ vựng hoặc ngữ pháp nào không
+ * Kiểm tra gói dữ liệu có chứa từ vựng, ngữ pháp hoặc câu phân tích nào không
  */
 function hasStudyData(snapshot) {
-  return (snapshot?.vocab?.length || 0) > 0 || (snapshot?.grammar?.length || 0) > 0;
+  return (
+    (snapshot?.vocab?.length || 0) > 0 ||
+    (snapshot?.grammar?.length || 0) > 0 ||
+    (snapshot?.sentences?.length || 0) > 0
+  );
 }
 
 /**
@@ -274,8 +289,10 @@ function getUserSyncDocRef(uid) {
  * Áp dụng gói dữ liệu về máy (silent = true để tránh kích hoạt vòng lặp đẩy ngược lên mây)
  */
 function applySnapshotToLocal(snapshot) {
+  const sentences = Array.isArray(snapshot.sentences) ? snapshot.sentences : [];
   Storage.save('tuvung', 'items', snapshot.vocab, { silent: true });
   Storage.save('nguphap', 'items', snapshot.grammar, { silent: true });
+  Storage.save('phantich', 'items', sentences, { silent: true });
   Storage.savePrefs(snapshot.prefs, { silent: true });
 
   notifyDataChanged();
@@ -284,7 +301,8 @@ function applySnapshotToLocal(snapshot) {
       detail: {
         prefs: snapshot.prefs,
         vocabCount: snapshot.vocab.length,
-        grammarCount: snapshot.grammar.length
+        grammarCount: snapshot.grammar.length,
+        sentenceCount: sentences.length
       }
     })
   );
@@ -302,6 +320,7 @@ async function pushSnapshotToCloud(uid, snapshot, baseRevision = 0) {
     schemaVersion: 1,
     vocab: snapshot.vocab,
     grammar: snapshot.grammar,
+    sentences: Array.isArray(snapshot.sentences) ? snapshot.sentences : [],
     prefs: snapshot.prefs,
     hash: snapshot.hash,
     revision: nextRevision,
@@ -326,6 +345,47 @@ async function pushSnapshotToCloud(uid, snapshot, baseRevision = 0) {
     dirty: false
   });
   setStatus('synced', `Đã đồng bộ lúc ${formatSyncTime(now)}`);
+}
+
+/**
+ * Chuẩn hóa khóa nhận diện câu phân tích trùng (bỏ furigana, dấu câu & khoảng trắng)
+ */
+function getSentenceDedupKey(item) {
+  return String(item?.sentence || '')
+    .replace(/\*\*|__|`/g, '')
+    .replace(/\s*[\(（][\u3040-\u309f\u30a0-\u30ffー・\s]+[\)）]/g, '')
+    .replace(/[\s\u3000、。！？「」『』.,!?]+/g, '')
+    .toLowerCase();
+}
+
+/**
+ * Gộp thông minh 2 câu phân tích trùng (ưu tiên bản đầy đủ nội dung hơn)
+ */
+function mergeSentencePair(localItem, remoteItem) {
+  const localScore =
+    (localItem.chunks?.length || 0) +
+    (localItem.tokens?.length || 0) +
+    (localItem.notes?.length || 0);
+  const remoteScore =
+    (remoteItem.chunks?.length || 0) +
+    (remoteItem.tokens?.length || 0) +
+    (remoteItem.notes?.length || 0);
+
+  const preferRemote =
+    remoteScore > localScore ||
+    (remoteScore === localScore &&
+      (Number(remoteItem.createdAt) || 0) > (Number(localItem.createdAt) || 0));
+
+  const primary = preferRemote ? remoteItem : localItem;
+  const secondary = preferRemote ? localItem : remoteItem;
+
+  return {
+    ...secondary,
+    ...primary,
+    subtag: primary.subtag || secondary.subtag || '',
+    translation: primary.translation || secondary.translation || '',
+    id: localItem.id
+  };
 }
 
 /**
@@ -381,7 +441,7 @@ function mergePairItem(localItem, remoteItem, linkFields = []) {
 }
 
 /**
- * Gộp thông minh toàn bộ kho Từ vựng, Ngữ pháp và Cài đặt giao diện giữa Máy và Đám mây
+ * Gộp thông minh toàn bộ kho Từ vựng, Ngữ pháp, Phân tích câu và Cài đặt giao diện giữa Máy và Đám mây
  */
 function mergeSnapshots(localSnap, remoteSnap) {
   // 1. Gộp Ngữ pháp trước để có bảng ánh xạ ID cho mục Ngữ pháp liên quan bên Từ vựng
@@ -509,9 +569,49 @@ function mergeSnapshots(localSnap, remoteSnap) {
     ]
   }));
 
-  // 3. Cài đặt giao diện: giữ nguyên giao diện hiện tại người dùng đang mở trên máy
+  // 3. Gộp danh sách Phân tích câu (khớp theo ID hoặc câu gốc bỏ furigana)
+  const sentenceList = [];
+  const sentenceById = new Map();
+  const sentenceByKey = new Map();
+
+  (Array.isArray(localSnap.sentences) ? localSnap.sentences : []).forEach((item) => {
+    const copy = { ...item };
+    sentenceList.push(copy);
+    sentenceById.set(copy.id, sentenceList.length - 1);
+    const key = getSentenceDedupKey(copy);
+    if (key && !sentenceByKey.has(key)) {
+      sentenceByKey.set(key, sentenceList.length - 1);
+    }
+  });
+
+  (Array.isArray(remoteSnap.sentences) ? remoteSnap.sentences : []).forEach((rItem) => {
+    let idx = sentenceById.get(rItem.id);
+    if (idx === undefined) {
+      const key = getSentenceDedupKey(rItem);
+      if (key && sentenceByKey.has(key)) idx = sentenceByKey.get(key);
+    }
+
+    if (idx !== undefined) {
+      sentenceList[idx] = mergeSentencePair(sentenceList[idx], rItem);
+    } else {
+      const copy = { ...rItem };
+      sentenceList.push(copy);
+      sentenceById.set(copy.id, sentenceList.length - 1);
+      const key = getSentenceDedupKey(copy);
+      if (key && !sentenceByKey.has(key)) {
+        sentenceByKey.set(key, sentenceList.length - 1);
+      }
+    }
+  });
+
+  // 4. Cài đặt giao diện: giữ nguyên giao diện hiện tại người dùng đang mở trên máy
   const prefs = { ...remoteSnap.prefs, ...localSnap.prefs };
-  const merged = { vocab: cleanedVocab, grammar: cleanedGrammar, prefs };
+  const merged = {
+    vocab: cleanedVocab,
+    grammar: cleanedGrammar,
+    sentences: sentenceList,
+    prefs
+  };
 
   return {
     ...merged,
@@ -525,6 +625,8 @@ function mergeSnapshots(localSnap, remoteSnap) {
 function showConflictDialog(conflict) {
   if (!conflict || !currentUser) return;
   const { localSnap, remoteSnap } = conflict;
+  const localSentCount = localSnap.sentences?.length || 0;
+  const remoteSentCount = remoteSnap.sentences?.length || 0;
 
   const localThemeText = `${PALETTE_LABELS[localSnap.prefs.palette] || localSnap.prefs.palette} · ${
     localSnap.prefs.theme === 'dark' ? 'Tối' : 'Sáng'
@@ -544,6 +646,7 @@ function showConflictDialog(conflict) {
         <div class="cloud-compare-stats">
           <span>📝 <strong>${localSnap.vocab.length}</strong> từ vựng</span>
           <span>📘 <strong>${localSnap.grammar.length}</strong> ngữ pháp</span>
+          <span>🔬 <strong>${localSentCount}</strong> phân tích câu</span>
         </div>
         <div class="cloud-compare-meta">Giao diện: ${escapeHTML(localThemeText)}</div>
       </div>
@@ -553,6 +656,7 @@ function showConflictDialog(conflict) {
         <div class="cloud-compare-stats">
           <span>📝 <strong>${remoteSnap.vocab.length}</strong> từ vựng</span>
           <span>📘 <strong>${remoteSnap.grammar.length}</strong> ngữ pháp</span>
+          <span>🔬 <strong>${remoteSentCount}</strong> phân tích câu</span>
         </div>
         <div class="cloud-compare-meta">
           Cập nhật: ${escapeHTML(formatSyncTime(remoteSnap.updatedAt))} · ${escapeHTML(remoteThemeText)}
@@ -565,7 +669,7 @@ function showConflictDialog(conflict) {
         <div>
           <div class="io-export-card-title">🔀 Gộp cả 2 bản lại với nhau</div>
           <div class="io-export-card-desc">
-            Giữ toàn bộ từ vựng &amp; ngữ pháp ở cả 2 bên, tự loại trùng và giữ mức tiến độ cao hơn.
+            Giữ toàn bộ từ vựng, ngữ pháp &amp; phân tích câu ở cả 2 bên, tự loại trùng và giữ mức tiến độ cao hơn.
           </div>
         </div>
         <span class="io-export-badge">Khuyên dùng</span>
@@ -613,8 +717,12 @@ function showConflictDialog(conflict) {
             const merged = mergeSnapshots(localSnap, remoteSnap);
             applySnapshotToLocal(merged);
             await pushSnapshotToCloud(uid, merged, remoteSnap.revision);
+            const sentSuffix =
+              merged.sentences.length > 0
+                ? ` · ${merged.sentences.length} câu phân tích`
+                : '';
             showToast(
-              `🔀 Đã gộp thành công (${merged.vocab.length} từ · ${merged.grammar.length} ngữ pháp)!`
+              `🔀 Đã gộp thành công (${merged.vocab.length} từ · ${merged.grammar.length} ngữ pháp${sentSuffix})!`
             );
           } else if (mode === 'local') {
             await pushSnapshotToCloud(uid, localSnap, remoteSnap.revision);
@@ -747,8 +855,12 @@ async function performSync({ interactive = false, reason = 'manual' } = {}) {
         dirty: false
       });
       setStatus('synced', `Đã tải từ mây (${formatSyncTime(lastSyncedAt)})`);
+      const sentPart =
+        remoteSnap.sentences.length > 0
+          ? ` & ${remoteSnap.sentences.length} câu phân tích`
+          : '';
       showToast(
-        `☁️ Đã tải ${remoteSnap.vocab.length} từ & ${remoteSnap.grammar.length} ngữ pháp từ tài khoản!`
+        `☁️ Đã tải ${remoteSnap.vocab.length} từ, ${remoteSnap.grammar.length} ngữ pháp${sentPart} từ tài khoản!`
       );
       return;
     }
