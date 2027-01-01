@@ -1,3 +1,4 @@
+import { Storage } from '../../js/storage.js';
 import {
   LEECH_THRESHOLD,
   LEVEL_CONFIG,
@@ -8,21 +9,67 @@ import {
   renderWrongBadge,
   getReviewTimeStatus,
   escapeHTML,
+  formatTextWithFurigana,
   isReadingMatch,
   shuffleArray
 } from '../../js/srs.js';
 import { showToast } from '../../js/ui.js';
 import { getVocabList, saveVocabList, getKanjiPracticeEligible } from './tuvung-data.js';
 
+// Cấu hình mặc định cho màn hình Luyện đọc Kanji
+const DEFAULT_READING_CONFIG = {
+  alwaysShowHint: false,
+  updateSRSInFreeMode: true
+};
+
+/**
+ * Khôi phục cấu hình Luyện đọc đã lưu trong localStorage (giữ nguyên kể cả khi reload trang)
+ */
+function loadSavedReadingConfig() {
+  const saved = Storage.load('tuvung', 'reading_config', null);
+  if (!saved || typeof saved !== 'object') {
+    return { ...DEFAULT_READING_CONFIG };
+  }
+  return {
+    alwaysShowHint:
+      typeof saved.alwaysShowHint === 'boolean'
+        ? saved.alwaysShowHint
+        : DEFAULT_READING_CONFIG.alwaysShowHint,
+    updateSRSInFreeMode:
+      typeof saved.updateSRSInFreeMode === 'boolean'
+        ? saved.updateSRSInFreeMode
+        : DEFAULT_READING_CONFIG.updateSRSInFreeMode
+  };
+}
+
+const initialReadingConfig = loadSavedReadingConfig();
+
 export const TuVungReadingModule = {
   title: 'Từ vựng / Luyện đọc Kanji',
   session: null,
-  alwaysShowHint: false,
-  updateSRSInFreeMode: true,
+  alwaysShowHint: initialReadingConfig.alwaysShowHint,
+  updateSRSInFreeMode: initialReadingConfig.updateSRSInFreeMode,
+
+  /**
+   * Lưu các tùy chọn Luyện đọc vào localStorage
+   */
+  saveConfig() {
+    Storage.save('tuvung', 'reading_config', {
+      alwaysShowHint: Boolean(this.alwaysShowHint),
+      updateSRSInFreeMode: Boolean(this.updateSRSInFreeMode)
+    });
+  },
 
   mount(container, navigateTo) {
     this.container = container;
     this.navigateTo = navigateTo;
+
+    if (!this.session) {
+      const cfg = loadSavedReadingConfig();
+      this.alwaysShowHint = cfg.alwaysShowHint;
+      this.updateSRSInFreeMode = cfg.updateSRSInFreeMode;
+    }
+
     this.render();
   },
 
@@ -52,8 +99,8 @@ export const TuVungReadingModule = {
   },
 
   /**
-* Lưu kết quả đúng/sai và tính lại cấp độ SRS (sai hoặc bỏ qua -> về Lv 0, hẹn sau 5 phút)
-*/
+   * Lưu kết quả đúng/sai và tính lại cấp độ SRS (sai hoặc bỏ qua -> về Lv 0, hẹn sau 5 phút)
+   */
   recordResult(itemId, isCorrect, updateSRS) {
     const list = getVocabList();
     const idx = list.findIndex((x) => x.id === itemId);
@@ -118,7 +165,6 @@ export const TuVungReadingModule = {
       triggeredLeech: false
     };
   },
-
 
   checkCurrentAnswer(userInput, skipped = false) {
     const s = this.session;
@@ -220,9 +266,11 @@ export const TuVungReadingModule = {
 
       this.container.querySelector('#opt-show-hint').addEventListener('change', (e) => {
         this.alwaysShowHint = e.target.checked;
+        this.saveConfig();
       });
       this.container.querySelector('#opt-free-srs').addEventListener('change', (e) => {
         this.updateSRSInFreeMode = e.target.checked;
+        this.saveConfig();
       });
       this.container.querySelector('#btn-start-due').addEventListener('click', () => {
         this.startSession(dueList, { updateSRS: true, modeLabel: 'Luyện đọc theo lịch SRS' });
@@ -233,7 +281,10 @@ export const TuVungReadingModule = {
         this.render();
       });
       this.container.querySelector('#btn-start-all').addEventListener('click', () => {
-        this.startSession(eligible, { updateSRS: this.updateSRSInFreeMode, modeLabel: 'Luyện tất cả từ có Kanji' });
+        this.startSession(eligible, {
+          updateSRS: this.updateSRSInFreeMode,
+          modeLabel: 'Luyện tất cả từ có Kanji'
+        });
         this.render();
       });
       return;
@@ -263,28 +314,38 @@ export const TuVungReadingModule = {
             </div>
 
             <div class="quiz-summary-list">
-              ${s.results.map((r) => `
+              ${s.results
+                .map(
+                  (r) => `
                 <div class="quiz-summary-item ${r.isCorrect ? '' : 'wrong'}">
                   <div>
                     <strong>${escapeHTML(r.item.kanji)}</strong>
                     <span style="color: var(--shell-reading-color); font-weight: 700; margin-left: 8px;">${escapeHTML(r.item.reading)}</span>
-                    <div style="font-size: 0.82rem; color: var(--shell-text-muted); margin-top: 2px;">${escapeHTML(r.item.meaning)}</div>
+                    <div style="font-size: 0.82rem; color: var(--shell-text-muted); margin-top: 2px;">${formatTextWithFurigana(r.item.meaning)}</div>
                   </div>
                   <div style="text-align: right; flex-shrink: 0;">
-                    ${r.isCorrect
-          ? '<span style="color: var(--shell-success); font-weight: 800;">✓ Đúng</span>'
-          : `<span style="color: var(--shell-danger); font-weight: 800;">✕ Bạn gõ: ${escapeHTML(r.userInput)}</span>`}
+                    ${
+                      r.isCorrect
+                        ? '<span style="color: var(--shell-success); font-weight: 800;">✓ Đúng</span>'
+                        : `<span style="color: var(--shell-danger); font-weight: 800;">✕ Bạn gõ: ${escapeHTML(r.userInput)}</span>`
+                    }
                   </div>
                 </div>
-              `).join('')}
+              `
+                )
+                .join('')}
             </div>
 
             <div style="display: flex; flex-wrap: wrap; gap: 10px; justify-content: center;">
-              ${wrongItems.length > 0 ? `
+              ${
+                wrongItems.length > 0
+                  ? `
                 <button type="button" class="shell-action-btn" id="btn-retry-wrong">
                   🔁 Luyện lại ${wrongItems.length} từ sai
                 </button>
-              ` : ''}
+              `
+                  : ''
+              }
               <button type="button" class="shell-secondary-btn" id="btn-finish-setup">
                 ↩️ Chọn chế độ khác
               </button>
@@ -299,7 +360,10 @@ export const TuVungReadingModule = {
       const retryBtn = this.container.querySelector('#btn-retry-wrong');
       if (retryBtn) {
         retryBtn.addEventListener('click', () => {
-          this.startSession(wrongItems, { updateSRS: false, modeLabel: 'Luyện lại các từ sai' });
+          this.startSession(wrongItems, {
+            updateSRS: false,
+            modeLabel: 'Luyện lại các từ sai'
+          });
           this.render();
         });
       }
@@ -339,16 +403,20 @@ export const TuVungReadingModule = {
             </div>
             <div class="quiz-kanji-word">${escapeHTML(currentItem.kanji)}</div>
 
-            ${s.showHint || s.answered ? `
+            ${
+              s.showHint || s.answered
+                ? `
               <div class="quiz-hint-box">
                 ${currentItem.pos ? `<div style="font-size: 0.8rem; margin-bottom: 2px;">${escapeHTML(currentItem.pos)}</div>` : ''}
-                <div class="multiline-text" style="font-weight: 600;">${escapeHTML(currentItem.meaning)}</div>
+                <div class="multiline-text" style="font-weight: 600;">${formatTextWithFurigana(currentItem.meaning)}</div>
               </div>
-            ` : `
+            `
+                : `
               <button type="button" class="expand-toggle-btn" id="btn-show-hint" style="margin-top: 8px;">
                 💡 Xem gợi ý nghĩa / loại từ
               </button>
-            `}
+            `
+            }
           </div>
 
           <div class="quiz-input-wrap">
@@ -363,22 +431,29 @@ export const TuVungReadingModule = {
               autocapitalize="off"
               spellcheck="false"
             >
-            ${!s.answered ? `
+            ${
+              !s.answered
+                ? `
               <button type="button" class="shell-action-btn" id="btn-check-answer">Kiểm tra ↵</button>
-            ` : `
+            `
+                : `
               <button type="button" class="shell-action-btn" id="btn-next-question">
                 ${s.index + 1 >= s.queue.length ? 'Xem tổng kết →' : 'Câu tiếp theo ↵'}
               </button>
-            `}
+            `
+            }
           </div>
 
-          ${!s.answered ? `
+          ${
+            !s.answered
+              ? `
             <div style="text-align: right;">
               <button type="button" class="shell-secondary-btn" id="btn-skip-question" style="font-size: 0.82rem; padding: 6px 12px;">
                 🙈 Không nhớ · Xem đáp án
               </button>
             </div>
-          ` : `
+          `
+              : `
             <div class="quiz-feedback ${s.lastAnswerCorrect ? 'correct' : 'wrong'}">
               <div class="quiz-feedback-title">
                 <span>${s.lastAnswerCorrect ? '🎉 Chính xác!' : '❌ Chưa chính xác rồi!'}</span>
@@ -391,16 +466,21 @@ export const TuVungReadingModule = {
                 </span>
               </div>
 
-              ${s.triggeredLeech ? `
+              ${
+                s.triggeredLeech
+                  ? `
                 <div class="leech-alert-box">
                   <strong>⚠️ Từ này đã bị sai ${latestItem.wrongCount} lần!</strong>
                   Gợi ý: Hãy đọc to cách đọc 3 lần hoặc thêm một mẹo nhớ riêng vào phần <em>Mở rộng</em>.
-                  ${latestItem.extra ? `<div class="multiline-text" style="margin-top: 6px;">💡 <strong>Cụm từ:</strong> ${escapeHTML(latestItem.extra)}</div>` : ''}
-                  ${latestItem.synonyms ? `<div class="multiline-text" style="margin-top: 4px;">≈ <strong>Đồng nghĩa:</strong> ${escapeHTML(latestItem.synonyms)}</div>` : ''}
+                  ${latestItem.extra ? `<div class="multiline-text" style="margin-top: 6px;">💡 <strong>Cụm từ:</strong> ${formatTextWithFurigana(latestItem.extra)}</div>` : ''}
+                  ${latestItem.synonyms ? `<div class="multiline-text" style="margin-top: 4px;">≈ <strong>Đồng nghĩa:</strong> ${formatTextWithFurigana(latestItem.synonyms)}</div>` : ''}
                 </div>
-              ` : ''}
+              `
+                  : ''
+              }
             </div>
-          `}
+          `
+          }
         </div>
       </div>
     `;

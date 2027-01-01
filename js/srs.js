@@ -24,6 +24,11 @@ export const LEVEL_CONFIG = [
   { lv: 9, label: 'Lv 9 ★ — Đã thuộc (Không cần ôn lại)', hours: null, barVar: '--lv9-bd' }
 ];
 
+// Biểu thức nhận diện Kanji & định dạng phiên âm `Kanji(hiragana)` hoặc `Kanji (hiragana)`
+const KANJI_CHAR_RE = /[\u4e00-\u9fff々ヶヵ]/;
+const FURIGANA_PAIR_RE =
+  /([\u4e00-\u9fff々ヶヵ]+(?:[\u3040-\u309fー]{1,3}[\u4e00-\u9fff々ヶヵ]+)*[\u3040-\u309fー]*)[ \t]*\(([\u3040-\u309f\u30a0-\u30ffー・\s]+)\)([ \t]+(?=(?:[\u3040-\u309f\u30a0-\u30ff\u4e00-\u9fff々ヶヵ、。！？「」『』・]|\*\*)))?/g;
+
 /**
  * Đảm bảo giá trị cấp độ luôn nằm trong khoảng 0 - 9 (mặc định 0)
  */
@@ -66,9 +71,11 @@ export function isLeech(item) {
  */
 export function renderLevelOptions(selectedLevel = 0) {
   const cur = clampLevel(selectedLevel);
-  return LEVEL_CONFIG.map((cfg) => `
+  return LEVEL_CONFIG.map(
+    (cfg) => `
     <option value="${cfg.lv}" ${cfg.lv === cur ? 'selected' : ''}>${cfg.label}</option>
-  `).join('');
+  `
+  ).join('');
 }
 
 /**
@@ -137,6 +144,129 @@ export function escapeHTML(str = '') {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
+}
+
+/**
+ * Tách phần gốc Kanji, okurigana ở đuôi và phần tiền tố (nếu cụm phía trước không thuộc phiên âm)
+ * VD:
+ * - "略" + "りゃく" -> base: "略", reading: "りゃく", suffix: ""
+ * - "悩んだ" + "なやんだ" -> base: "悩", reading: "なや", suffix: "んだ"
+ * - "話し合った" + "はなしあった" -> base: "話し合", reading: "はなしあ", suffix: "った"
+ * - "会社を辞める" + "やめる" -> prefix: "会社を", base: "辞", reading: "や", suffix: "める"
+ */
+function findMatchingRubySplit(candidate, rawReading) {
+  const reading = String(rawReading || '').trim();
+  if (!candidate || !reading) return null;
+
+  const kanjiStarts = [];
+  for (let i = 0; i < candidate.length; i++) {
+    if (
+      KANJI_CHAR_RE.test(candidate[i]) &&
+      (i === 0 || !KANJI_CHAR_RE.test(candidate[i - 1]))
+    ) {
+      kanjiStarts.push(i);
+    }
+  }
+  if (kanjiStarts.length === 0) return null;
+
+  const tailMatch = candidate.match(/([\u3040-\u309fー]+)$/);
+  const fullTail = tailMatch ? tailMatch[1] : '';
+
+  for (const startIdx of kanjiStarts) {
+    const prefix = candidate.slice(0, startIdx);
+    const sub = candidate.slice(startIdx);
+
+    let okurigana = '';
+    let stem = sub;
+    let readingStem = reading;
+
+    if (fullTail && sub.length > fullTail.length) {
+      let matchedLen = 0;
+      const maxCheck = Math.min(fullTail.length, reading.length - 1);
+      for (let len = maxCheck; len >= 1; len--) {
+        const tailPart = fullTail.slice(fullTail.length - len);
+        if (reading.endsWith(tailPart)) {
+          matchedLen = len;
+          break;
+        }
+      }
+      if (matchedLen > 0) {
+        okurigana = fullTail.slice(fullTail.length - matchedLen);
+        stem = sub.slice(0, sub.length - matchedLen);
+        readingStem = reading.slice(0, reading.length - matchedLen);
+      } else {
+        // Đuôi hiragana không khớp với đuôi của phiên âm -> không ghép nhầm
+        continue;
+      }
+    }
+
+    if (
+      !stem ||
+      !KANJI_CHAR_RE.test(stem[0]) ||
+      !KANJI_CHAR_RE.test(stem[stem.length - 1])
+    ) {
+      continue;
+    }
+
+    const innerKanaChunks = stem.match(/[\u3040-\u309fー]+/g);
+    if (!innerKanaChunks) {
+      return { prefix, base: stem, reading: readingStem, suffix: okurigana };
+    }
+
+    let searchPos = 1;
+    let allInnerMatched = true;
+    for (const chunk of innerKanaChunks) {
+      const foundPos = readingStem.indexOf(chunk, searchPos);
+      if (foundPos === -1 || foundPos + chunk.length >= readingStem.length) {
+        allInnerMatched = false;
+        break;
+      }
+      searchPos = foundPos + chunk.length + 1;
+    }
+
+    if (allInnerMatched) {
+      return { prefix, base: stem, reading: readingStem, suffix: okurigana };
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Chuyển đổi các cụm `Kanji(hiragana)` / `Kanji (hiragana)` trong chuỗi HTML ĐÃ ESCAPE
+ * sang thẻ `<ruby class="jp-ruby">Kanji<rp>(</rp><rt>hiragana</rt><rp>)</rp></ruby>`.
+ * - Bỏ qua toàn bộ thẻ HTML `<...>` để không bao giờ làm hỏng cấu trúc thẻ.
+ * - Chỉ chuyển ngoặc nửa chiều rộng `(...)` chứa thuần Kana, giữ nguyên ngoặc toàn chiều rộng `（に）`/`（する）` và giải thích tiếng Việt.
+ */
+export function applyFuriganaRuby(escapedHtml = '') {
+  const input = String(escapedHtml || '');
+  if (!input || !input.includes('(')) return input;
+
+  return input
+    .split(/(<[^>]+>)/g)
+    .map((segment, idx) => {
+      // Vị trí lẻ là thẻ HTML (<strong...>, <br>, <code>...) -> giữ nguyên
+      if (idx % 2 === 1 || !segment || !segment.includes('(')) {
+        return segment;
+      }
+      return segment.replace(
+        FURIGANA_PAIR_RE,
+        (fullMatch, candidate, rawReading) => {
+          const split = findMatchingRubySplit(candidate, rawReading);
+          if (!split) return fullMatch;
+          return `${split.prefix}<ruby class="jp-ruby">${split.base}<rp>(</rp><rt>${split.reading}</rt><rp>)</rp></ruby>${split.suffix}`;
+        }
+      );
+    })
+    .join('');
+}
+
+/**
+ * Escape HTML an toàn rồi đẩy phiên âm `Kanji(hiragana)` lên trên đầu Kanji bằng `<ruby>`
+ * (Dùng cho các trường văn bản thuần của Từ vựng: Nghĩa, Cụm từ, Đồng nghĩa, Trái nghĩa, Ngữ pháp liên quan)
+ */
+export function formatTextWithFurigana(rawText = '') {
+  return applyFuriganaRuby(escapeHTML(rawText));
 }
 
 /**

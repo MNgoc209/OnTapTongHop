@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="vi" data-palette="rainbow" data-theme="light" data-snow="on" data-vocab-font="md">
+<html lang="vi" data-palette="rainbow" data-theme="light" data-snow="on" data-vocab-font="md" data-furigana="on">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -55,11 +55,15 @@
           var vocabFont = readStored('ontap_tonghop_chung_vocab_font', '_chung_vocab_font', 'md');
           if (['sm', 'md', 'lg'].indexOf(vocabFont) === -1) vocabFont = 'md';
 
+          var furigana = readStored('ontap_tonghop_chung_furigana', '_chung_furigana', 'on');
+          furigana = furigana === 'off' ? 'off' : 'on';
+
           var root = document.documentElement;
           root.setAttribute('data-palette', palette);
           root.setAttribute('data-theme', theme);
           root.setAttribute('data-snow', snow);
           root.setAttribute('data-vocab-font', vocabFont);
+          root.setAttribute('data-furigana', furigana);
         } catch (err) {
           // Bỏ qua nếu trình duyệt chặn truy cập localStorage
         }
@@ -445,6 +449,17 @@
             </button>
           </div>
 
+          <!-- Nút bật / tắt hiển thị phiên âm Furigana trên đầu Kanji (Kiểu 1) -->
+          <button
+            type="button"
+            class="shell-furigana-btn"
+            data-furigana-toggle
+            aria-pressed="true"
+            title="Ẩn/hiện phiên âm nhỏ trên đầu Kanji (Từ vựng & Ngữ pháp) để tự kiểm tra đọc"
+          >
+            あ Phiên âm: Hiện
+          </button>
+
           <button type="button" class="shell-theme-btn" data-theme-toggle>
             🌙 Chế độ Tối
           </button>
@@ -603,6 +618,15 @@
                 <div class="shell-theme-popover-actions">
                   <button type="button" class="shell-snow-btn" data-snow-toggle aria-pressed="true">
                     ❄️ Tuyết rơi: Bật
+                  </button>
+                  <button
+                    type="button"
+                    class="shell-furigana-btn"
+                    data-furigana-toggle
+                    aria-pressed="true"
+                    title="Ẩn/hiện phiên âm nhỏ trên đầu Kanji (Từ vựng & Ngữ pháp)"
+                  >
+                    あ Phiên âm: Hiện
                   </button>
                   <button type="button" class="shell-theme-btn" data-theme-toggle>
                     🌙 Chế độ Tối

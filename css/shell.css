@@ -5674,6 +5674,89 @@ select optgroup,
     }
 }
 
+/* ==========================================================
+   22. PHIÊN ÂM FURIGANA TRÊN ĐẦU KANJI (<ruby>) & NÚT BẬT/TẮT SIDEBAR
+   ========================================================== */
+
+/* Nút bật / tắt phiên âm trên đầu Kanji (Sidebar & bảng đổi nhanh Topbar) */
+.shell-furigana-btn {
+    width: 100%;
+    padding: 8px 12px;
+    border: 1px solid var(--shell-border);
+    border-radius: 10px;
+    background: var(--shell-surface-soft);
+    color: var(--shell-accent-strong);
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 0.85rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, opacity 0.18s ease;
+}
+
+.shell-furigana-btn:hover {
+    background-color: var(--shell-sidebar-hover);
+    border-color: var(--shell-accent-strong);
+}
+
+.shell-furigana-btn.is-off {
+    background: var(--shell-surface);
+    border-style: dashed;
+    color: var(--shell-text-muted);
+    opacity: 0.88;
+}
+
+/* Định dạng <ruby>: giữ Kanji + phiên âm dính liền, không bao giờ rớt dòng nửa chừng */
+ruby.jp-ruby {
+    ruby-position: over;
+    -webkit-ruby-position: before;
+    ruby-align: center;
+    white-space: nowrap;
+    line-height: 1;
+}
+
+ruby.jp-ruby rp {
+    display: none;
+}
+
+ruby.jp-ruby rt {
+    font-size: 0.56em;
+    font-weight: 600;
+    line-height: 1.18;
+    letter-spacing: 0.01em;
+    color: var(--shell-text-muted);
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+/* Khi phiên âm nằm trong cụm in đậm của Ngữ pháp */
+.gm-md-bold ruby.jp-ruby rt,
+.gm-md-content strong ruby.jp-ruby rt {
+    color: var(--gm-strong-color);
+    opacity: 0.88;
+    font-weight: 600;
+}
+
+/* Khi đang bật phiên âm, tăng thoáng giãn dòng riêng cho đoạn có chứa <ruby> để không chạm dòng trên */
+[data-furigana="on"] .multiline-text:has(ruby.jp-ruby),
+[data-furigana="on"] .vocab-meaning:has(ruby.jp-ruby),
+[data-furigana="on"] .gm-md-line:has(ruby.jp-ruby),
+[data-furigana="on"] .gm-md-list li:has(ruby.jp-ruby),
+[data-furigana="on"] .gm-md-table td:has(ruby.jp-ruby),
+[data-furigana="on"] .gm-md-table th:has(ruby.jp-ruby),
+[data-furigana="on"] .gm-answer-text:has(ruby.jp-ruby),
+[data-furigana="on"] .match-tile-meaning:has(ruby.jp-ruby) {
+    line-height: 2.02;
+}
+
+/* Khi tắt nút "あ Phiên âm: Ẩn" (Kiểu 1): ẩn sạch chữ nhỏ trên đầu Kanji, giữ nguyên tiêu đề Từ vựng */
+[data-furigana="off"] ruby.jp-ruby rt {
+    display: none;
+}
+
 /* Tôn trọng cài đặt giảm chuyển động của hệ điều hành */
 @media (prefers-reduced-motion: reduce) {
     .xmas-flake,

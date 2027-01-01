@@ -90,6 +90,7 @@ const themeToggleButtons = document.querySelectorAll('[data-theme-toggle]');
 const snowToggleButtons = document.querySelectorAll('[data-snow-toggle]');
 const paletteButtons = document.querySelectorAll('[data-palette-btn]');
 const vocabFontButtons = document.querySelectorAll('[data-vocab-font-btn]');
+const furiganaToggleButtons = document.querySelectorAll('[data-furigana-toggle]');
 
 const brandIcon = document.getElementById('shell-brand-icon');
 const pillLabel = document.getElementById('shell-pill-label');
@@ -508,6 +509,28 @@ function applyVocabFont(size, persist = true) {
   }
 }
 
+/**
+ * Bật / tắt hiển thị phiên âm Furigana nhỏ trên đầu Kanji (Kiểu 1):
+ * - 'on': Hiện phiên âm trên đầu Kanji ở cả Từ vựng & Ngữ pháp
+ * - 'off': Ẩn phiên âm trên đầu Kanji để tự kiểm tra đọc (giữ nguyên cách đọc màu cạnh tiêu đề từ vựng)
+ */
+function applyFurigana(state, persist = true) {
+  const safeState = state === 'off' ? 'off' : 'on';
+  const isOn = safeState === 'on';
+
+  document.documentElement.setAttribute('data-furigana', safeState);
+
+  furiganaToggleButtons.forEach((btn) => {
+    btn.textContent = isOn ? 'あ Phiên âm: Hiện' : 'あ Phiên âm: Ẩn';
+    btn.setAttribute('aria-pressed', isOn ? 'true' : 'false');
+    btn.classList.toggle('is-off', !isOn);
+  });
+
+  if (persist) {
+    Storage.save('chung', 'furigana', safeState);
+  }
+}
+
 // --- Gắn sự kiện điều hướng & giao diện ---
 routeButtons.forEach((btn) => {
   btn.addEventListener('click', () => navigateTo(btn.dataset.route));
@@ -552,6 +575,14 @@ snowToggleButtons.forEach((btn) => {
 
 vocabFontButtons.forEach((btn) => {
   btn.addEventListener('click', () => applyVocabFont(btn.dataset.vocabFontBtn));
+});
+
+furiganaToggleButtons.forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const current =
+      document.documentElement.getAttribute('data-furigana') || 'on';
+    applyFurigana(current === 'on' ? 'off' : 'on');
+  });
 });
 
 // Bật / tắt bảng chọn Theme nhanh trên Topbar
@@ -604,13 +635,14 @@ window.addEventListener('ontap:cloud-state', (e) => {
   renderCloudUI(e.detail);
 });
 
-// Tự áp dụng bộ màu/cỡ chữ & vẽ lại màn hình hiện tại ngay khi vừa tải dữ liệu từ đám mây về
+// Tự áp dụng bộ màu/cỡ chữ/phiên âm & vẽ lại màn hình hiện tại ngay khi vừa tải dữ liệu từ đám mây về
 window.addEventListener('ontap:cloud-pulled', (e) => {
   const prefs = e.detail?.prefs || Storage.getPrefs();
   applyTheme(prefs.theme, false);
   applyPalette(prefs.palette, false, false);
   applySnow(prefs.snow, false);
   applyVocabFont(prefs.vocabFont, false);
+  applyFurigana(prefs.furigana, false);
   updateSidebarCounts();
   navigateTo(currentRoute);
 });
@@ -622,6 +654,7 @@ applyTheme(Storage.load('chung', 'theme', 'light'), false);
 applyPalette(Storage.load('chung', 'palette', 'rainbow'), false, false);
 applySnow(Storage.load('chung', 'snow', 'on'), false);
 applyVocabFont(Storage.load('chung', 'vocab_font', 'md'), false);
+applyFurigana(Storage.load('chung', 'furigana', 'on'), false);
 navigateTo('home');
 renderCloudUI(CloudSync.getState());
 CloudSync.init();

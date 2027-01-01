@@ -13,7 +13,8 @@ const SYNCABLE_KEYS = new Set([
   'chung:theme',
   'chung:palette',
   'chung:snow',
-  'chung:vocab_font'
+  'chung:vocab_font',
+  'chung:furigana'
 ]);
 
 // Danh sách 5 bộ màu hợp lệ của ứng dụng
@@ -122,12 +123,14 @@ export const Storage = {
     const theme = this.load('chung', 'theme', 'light');
     const snow = this.load('chung', 'snow', 'on');
     const vocabFont = this.load('chung', 'vocab_font', 'md');
+    const furigana = this.load('chung', 'furigana', 'on');
 
     return {
       palette: ALLOWED_PALETTES.includes(palette) ? palette : 'rainbow',
       theme: theme === 'dark' ? 'dark' : 'light',
       snow: snow === 'off' ? 'off' : 'on',
-      vocabFont: ALLOWED_FONTS.includes(vocabFont) ? vocabFont : 'md'
+      vocabFont: ALLOWED_FONTS.includes(vocabFont) ? vocabFont : 'md',
+      furigana: furigana === 'off' ? 'off' : 'on'
     };
   },
 
@@ -139,5 +142,6 @@ export const Storage = {
     if (prefs.theme) this.save('chung', 'theme', prefs.theme, options);
     if (prefs.snow) this.save('chung', 'snow', prefs.snow, options);
     if (prefs.vocabFont) this.save('chung', 'vocab_font', prefs.vocabFont, options);
+    if (prefs.furigana) this.save('chung', 'furigana', prefs.furigana, options);
   }
 };

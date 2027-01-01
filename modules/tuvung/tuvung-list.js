@@ -8,6 +8,7 @@ import {
   renderWrongBadge,
   getReviewTimeStatus,
   escapeHTML,
+  formatTextWithFurigana,
   createId
 } from '../../js/srs.js';
 import {
@@ -352,7 +353,7 @@ export const TuVungListModule = {
           </div>
 
           <div class="vocab-meaning" style="margin-top: 10px; font-weight: 600;">
-            ${escapeHTML(item.meaning)}
+            ${formatTextWithFurigana(item.meaning)}
           </div>
 
           <div class="study-meta-row">
@@ -366,7 +367,7 @@ export const TuVungListModule = {
             ? `
           <div class="detail-box extra">
             <div class="detail-title">💡 Cụm từ</div>
-            <div class="multiline-text">${escapeHTML(item.extra)}</div>
+            <div class="multiline-text">${formatTextWithFurigana(item.extra)}</div>
           </div>
         `
             : ''
@@ -378,7 +379,7 @@ export const TuVungListModule = {
           <div class="detail-box syn">
             <div class="detail-title">≈ Đồng nghĩa</div>
             ${synLinked.length > 0 ? `<div class="link-chip-row">${renderQvVocabChips(synLinked, 'syn')}</div>` : ''}
-            ${item.synonyms ? `<div class="multiline-text">${escapeHTML(item.synonyms)}</div>` : ''}
+            ${item.synonyms ? `<div class="multiline-text">${formatTextWithFurigana(item.synonyms)}</div>` : ''}
           </div>
         `
             : ''
@@ -390,7 +391,7 @@ export const TuVungListModule = {
           <div class="detail-box ant">
             <div class="detail-title">⇄ Trái nghĩa</div>
             ${antLinked.length > 0 ? `<div class="link-chip-row">${renderQvVocabChips(antLinked, 'ant')}</div>` : ''}
-            ${item.antonyms ? `<div class="multiline-text">${escapeHTML(item.antonyms)}</div>` : ''}
+            ${item.antonyms ? `<div class="multiline-text">${formatTextWithFurigana(item.antonyms)}</div>` : ''}
           </div>
         `
             : ''
@@ -402,7 +403,7 @@ export const TuVungListModule = {
           <div class="detail-box gram">
             <div class="detail-title">📘 Ngữ pháp liên quan</div>
             ${gramLinked.length > 0 ? `<div class="link-chip-row">${renderQvGrammarChips(gramLinked)}</div>` : ''}
-            ${item.relatedGrammar ? `<div class="multiline-text">${escapeHTML(item.relatedGrammar)}</div>` : ''}
+            ${item.relatedGrammar ? `<div class="multiline-text">${formatTextWithFurigana(item.relatedGrammar)}</div>` : ''}
           </div>
         `
             : ''
@@ -1429,6 +1430,7 @@ export const TuVungListModule = {
               const lv = clampLevel(item.level);
               const lvText = lv === 9 ? 'Lv 9 ★' : `Lv ${lv}`;
 
+              // Kiểu 1: Tiêu đề từ vựng luôn giữ nguyên Kanji + Cách đọc màu bên cạnh
               const headHtml = item.kanji
                 ? `<span class="vocab-kanji">${escapeHTML(item.kanji)}</span>
                    ${item.reading ? `<span class="vocab-reading">${escapeHTML(item.reading)}</span>` : ''}`
@@ -1444,7 +1446,7 @@ export const TuVungListModule = {
                     <div class="study-card-body">
                       <div class="vocab-head">${headHtml}</div>
                       ${item.pos ? `<div class="vocab-pos">${escapeHTML(item.pos)}</div>` : ''}
-                      <div class="vocab-meaning">${escapeHTML(item.meaning)}</div>
+                      <div class="vocab-meaning">${formatTextWithFurigana(item.meaning)}</div>
 
                       <div class="study-meta-row">
                         <span class="review-timer ${timeStatus.cls}">${timeStatus.text}</span>
@@ -1490,7 +1492,7 @@ export const TuVungListModule = {
                           ? `
                         <div class="detail-box extra ${!hasSyn && !hasAnt ? 'full-span' : ''}">
                           <div class="detail-title">💡 Cụm từ</div>
-                          <div class="multiline-text">${escapeHTML(item.extra)}</div>
+                          <div class="multiline-text">${formatTextWithFurigana(item.extra)}</div>
                         </div>
                       `
                           : ''
@@ -1501,7 +1503,7 @@ export const TuVungListModule = {
                         <div class="detail-box syn">
                           <div class="detail-title">≈ Đồng nghĩa</div>
                           ${renderVocabLinkChips(item.synonymIds, 'syn')}
-                          ${item.synonyms ? `<div class="multiline-text">${escapeHTML(item.synonyms)}</div>` : ''}
+                          ${item.synonyms ? `<div class="multiline-text">${formatTextWithFurigana(item.synonyms)}</div>` : ''}
                         </div>
                       `
                           : ''
@@ -1512,7 +1514,7 @@ export const TuVungListModule = {
                         <div class="detail-box ant">
                           <div class="detail-title">⇄ Trái nghĩa</div>
                           ${renderVocabLinkChips(item.antonymIds, 'ant')}
-                          ${item.antonyms ? `<div class="multiline-text">${escapeHTML(item.antonyms)}</div>` : ''}
+                          ${item.antonyms ? `<div class="multiline-text">${formatTextWithFurigana(item.antonyms)}</div>` : ''}
                         </div>
                       `
                           : ''
@@ -1523,7 +1525,7 @@ export const TuVungListModule = {
                         <div class="detail-box gram full-span">
                           <div class="detail-title">📘 Ngữ pháp liên quan</div>
                           ${renderGrammarLinkChips(item.relatedGrammarIds)}
-                          ${item.relatedGrammar ? `<div class="multiline-text">${escapeHTML(item.relatedGrammar)}</div>` : ''}
+                          ${item.relatedGrammar ? `<div class="multiline-text">${formatTextWithFurigana(item.relatedGrammar)}</div>` : ''}
                         </div>
                       `
                           : ''

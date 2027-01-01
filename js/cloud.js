@@ -172,7 +172,8 @@ function normalizeRemoteDoc(rawDoc) {
     palette: allowedPalettes.includes(rawPrefs.palette) ? rawPrefs.palette : 'rainbow',
     theme: rawPrefs.theme === 'dark' ? 'dark' : 'light',
     snow: rawPrefs.snow === 'off' ? 'off' : 'on',
-    vocabFont: allowedFonts.includes(rawPrefs.vocabFont) ? rawPrefs.vocabFont : 'md'
+    vocabFont: allowedFonts.includes(rawPrefs.vocabFont) ? rawPrefs.vocabFont : 'md',
+    furigana: rawPrefs.furigana === 'off' ? 'off' : 'on'
   };
 
   const snapshot = { vocab, grammar, prefs };

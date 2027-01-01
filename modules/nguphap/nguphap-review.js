@@ -1,3 +1,4 @@
+import { Storage } from '../../js/storage.js';
 import {
   LEECH_THRESHOLD,
   LEVEL_CONFIG,
@@ -17,23 +18,74 @@ import {
   renderGrammarMarkdown
 } from './nguphap-data.js';
 
+// Cấu hình mặc định & danh sách giá trị hợp lệ để khôi phục an toàn sau mỗi lần tải lại trang
+const DEFAULT_GRAMMAR_REVIEW_CONFIG = {
+  multiSize: 'vary', // 'vary' (biến thiên 1-5) | '2' | '3' | '4' | '5'
+  order: 'random',   // 'random' (xáo trộn) | 'sequential' (1, 2, 3...)
+  source: 'all',     // 'all' | 'due' | 'leech'
+  limit: '5',        // '1' | '3' | '5' | 'all'
+  updateSRS: true
+};
+
+const VALID_GRAMMAR_CONFIG_VALUES = {
+  multiSize: ['vary', '2', '3', '4', '5'],
+  order: ['random', 'sequential'],
+  source: ['all', 'due', 'leech'],
+  limit: ['1', '3', '5', 'all']
+};
+
+/**
+ * Chuẩn hóa & khôi phục cấu hình Ôn tập Match Ngữ pháp đã lưu trong localStorage
+ */
+function loadSavedGrammarReviewConfig() {
+  const saved = Storage.load('nguphap', 'review_config', null);
+  if (!saved || typeof saved !== 'object') {
+    return { ...DEFAULT_GRAMMAR_REVIEW_CONFIG };
+  }
+
+  return {
+    multiSize: VALID_GRAMMAR_CONFIG_VALUES.multiSize.includes(String(saved.multiSize))
+      ? String(saved.multiSize)
+      : DEFAULT_GRAMMAR_REVIEW_CONFIG.multiSize,
+    order: VALID_GRAMMAR_CONFIG_VALUES.order.includes(saved.order)
+      ? saved.order
+      : DEFAULT_GRAMMAR_REVIEW_CONFIG.order,
+    source: VALID_GRAMMAR_CONFIG_VALUES.source.includes(saved.source)
+      ? saved.source
+      : DEFAULT_GRAMMAR_REVIEW_CONFIG.source,
+    limit: VALID_GRAMMAR_CONFIG_VALUES.limit.includes(String(saved.limit))
+      ? String(saved.limit)
+      : DEFAULT_GRAMMAR_REVIEW_CONFIG.limit,
+    updateSRS:
+      typeof saved.updateSRS === 'boolean'
+        ? saved.updateSRS
+        : DEFAULT_GRAMMAR_REVIEW_CONFIG.updateSRS
+  };
+}
+
 export const NguPhapReviewModule = {
   title: 'Ngữ pháp / Ôn tập Match',
   session: null,
   keyHandler: null,
   shakeTimer: null,
 
-  config: {
-    multiSize: 'vary', // 'vary' (biến thiên 1-5) | '2' | '3' | '4' | '5'
-    order: 'random',   // 'random' (xáo trộn) | 'sequential' (1, 2, 3...)
-    source: 'all',     // 'all' | 'due' | 'leech'
-    limit: '5',        // '1' | '3' | '5' | 'all'
-    updateSRS: true
+  config: loadSavedGrammarReviewConfig(),
+
+  /**
+   * Lưu cấu hình Match Ngữ pháp vào localStorage để giữ nguyên sau khi thoát hoặc tải lại trang
+   */
+  saveConfig() {
+    Storage.save('nguphap', 'review_config', { ...this.config });
   },
 
   mount(container, navigateTo) {
     this.container = container;
     this.navigateTo = navigateTo;
+
+    // Đồng bộ lại cấu hình mới nhất đã lưu khi vào màn hình thiết lập
+    if (!this.session) {
+      this.config = loadSavedGrammarReviewConfig();
+    }
 
     this.keyHandler = (e) => {
       if (e.key !== 'Enter') return;
@@ -482,7 +534,7 @@ export const NguPhapReviewModule = {
   },
 
   /**
-   * Hiển thị bảng Lý thuyết đầy đủ (đủ khuôn mẫu + Bảng phân biệt Markdown) cho cả Đúng & Sai
+   * Hiển thị bảng Lý thuyết đầy đủ (đủ khuôn mẫu + Bảng phân biệt Markdown + Furigana <ruby>) cho cả Đúng & Sai
    */
   renderTheoryPanel(round) {
     if (!round.activeTheoryId) return '';
@@ -772,24 +824,28 @@ export const NguPhapReviewModule = {
       this.container.querySelectorAll('[data-gm-msize]').forEach((btn) => {
         btn.addEventListener('click', () => {
           this.config.multiSize = btn.dataset.gmMsize;
+          this.saveConfig();
           this.render();
         });
       });
       this.container.querySelectorAll('[data-gm-order]').forEach((btn) => {
         btn.addEventListener('click', () => {
           this.config.order = btn.dataset.gmOrder;
+          this.saveConfig();
           this.render();
         });
       });
       this.container.querySelectorAll('[data-gm-limit]').forEach((btn) => {
         btn.addEventListener('click', () => {
           this.config.limit = btn.dataset.gmLimit;
+          this.saveConfig();
           this.render();
         });
       });
       this.container.querySelectorAll('[data-gm-src]').forEach((btn) => {
         btn.addEventListener('click', () => {
           this.config.source = btn.dataset.gmSrc;
+          this.saveConfig();
           this.render();
         });
       });
@@ -798,6 +854,7 @@ export const NguPhapReviewModule = {
         .querySelector('#gm-opt-srs')
         .addEventListener('change', (e) => {
           this.config.updateSRS = e.target.checked;
+          this.saveConfig();
         });
       this.container
         .querySelector('#btn-start-gm-match')
