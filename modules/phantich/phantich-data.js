@@ -72,7 +72,7 @@ const FALLBACK_FUNC_WORDS = [
   { s: 'や', pos: 'Trợ từ', posCls: 'pos-part', m: 'Và... (liệt kê tiêu biểu)' },
   { s: 'か', pos: 'Trợ từ', posCls: 'pos-part', m: 'Không? (nghi vấn) / hay là' },
   { s: 'な', pos: 'Trợ từ', posCls: 'pos-part', m: 'Nối tính từ -na / trợ từ cảm thán cuối câu' },
-  { s: 'ね', pos: 'Trợ từ cuối câu', posCls: 'pos-part', m: 'Nhỉ, nhé (tìm sự đồng tình)' },
+  { s: 'ね', pos: 'Trợ từ cuối câu', posCls: 'pos-part', m: 'Nhỉ, nhé (tìm sự đồng cảm)' },
   { s: 'よ', pos: 'Trợ từ cuối câu', posCls: 'pos-part', m: 'Đấy, nhé (nhấn mạnh thông tin/cảm xúc)' },
   { s: 'て', pos: 'Trợ từ nối', posCls: 'pos-part', m: 'Nối động từ / vế câu (thể て)' },
   { s: 'た', pos: 'Trợ động từ', posCls: 'pos-aux', m: 'Thì quá khứ / hoàn thành' },
@@ -675,21 +675,32 @@ export function getChunkSegmentIndices(plain, segments, chunks, activeChunkIdx) 
 
 /**
  * Phân tích 1 khối Markdown của 1 câu (hỗ trợ cả heading cấp ## lẫn ### cho 1. / 2. / 3.)
+ * Lưu ý: KHÔNG dùng cờ `m` cùng `$` để tránh bị ngắt sớm ở dòng trống ngay sau tiêu đề!
  */
 function parseSingleSentenceBlock(rawBlock = '') {
   const text = String(rawBlock || '').replace(/\r\n?/g, '\n').trim();
   if (!text) return null;
 
-  const sec1Match = text.match(/#{1,4}\s*1\.[^\n]*\n([\s\S]*?)(?=^#{1,4}\s*2\.|$)/im);
-  const sec2Match = text.match(/#{1,4}\s*2\.[^\n]*\n([\s\S]*?)(?=^#{1,4}\s*3\.|$)/im);
-  const sec3Match = text.match(/#{1,4}\s*3\.[^\n]*\n([\s\S]*)$/im);
+  const sec1Match = text.match(
+    /(?:^|\n)[ \t]*#{1,4}\s*1\.[^\n]*\n([\s\S]*?)(?=\n[ \t]*#{1,4}\s*2\.|$)/i
+  );
+  const sec2Match = text.match(
+    /(?:^|\n)[ \t]*#{1,4}\s*2\.[^\n]*\n([\s\S]*?)(?=\n[ \t]*#{1,4}\s*3\.|$)/i
+  );
+  const sec3Match = text.match(
+    /(?:^|\n)[ \t]*#{1,4}\s*3\.[^\n]*\n([\s\S]*)$/i
+  );
 
   const sec1 = sec1Match ? sec1Match[1] : text;
   const sec2 = sec2Match ? sec2Match[1] : '';
   const sec3 = sec3Match ? sec3Match[1] : '';
 
-  const origMatch = sec1.match(/\*\*Câu\s*gốc\s*:?\*\*\s*:?\s*(.+)/i);
-  const transMatch = sec1.match(/\*\*Dịch\s*nghĩa\s*:?\*\*\s*:?\s*(.+)/i);
+  const origMatch = sec1.match(
+    /(?:^|\n)[ \t]*(?:[-•*]\s+)?(?:\*\*)?Câu\s*gốc\s*:?(?:\*\*)?\s*:?\s*(.+)/i
+  );
+  const transMatch = sec1.match(
+    /(?:^|\n)[ \t]*(?:[-•*]\s+)?(?:\*\*)?Dịch\s*nghĩa\s*:?(?:\*\*)?\s*:?\s*(.+)/i
+  );
 
   const sentence = origMatch ? origMatch[1].trim() : '';
   const translation = transMatch ? transMatch[1].trim() : '';
@@ -701,7 +712,7 @@ function parseSingleSentenceBlock(rawBlock = '') {
   sec2.split('\n').forEach((line) => {
     const t = line.trim();
     if (!t || /^---+$/.test(t)) return;
-    const m = t.match(/^(?:[-•*]\s*)?(\*\*)?`?\[([^\]]+)\]`?(\*\*)?\s*(.+)$/);
+    const m = t.match(/^(?:[-•*]\s+)?(\*\*)?`?\[([^\]]+)\]`?(\*\*)?\s*(.+)$/);
     if (!m) return;
     const role = m[2].trim();
     const isMain = Boolean(m[1]) || /vị\s*ngữ\s*chính/i.test(role);
@@ -772,9 +783,9 @@ export function parseAISentenceMarkdownList(rawText = '') {
   let rawBlocks = [];
 
   // Trường hợp 1: Có tiêu đề tách từng câu như "## Câu 1", "## Câu 2"...
-  if (/^#{1,3}\s*Câu\s*\d+/im.test(text)) {
+  if (/^#{1,4}\s*Câu\s*\d+/im.test(text)) {
     rawBlocks = text
-      .split(/(?=^#{1,3}\s*Câu\s*\d+)/im)
+      .split(/(?=^#{1,4}\s*Câu\s*\d+)/im)
       .map((b) => b.trim())
       .filter(Boolean);
   } else {
